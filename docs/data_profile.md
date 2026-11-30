@@ -59,6 +59,10 @@ modelling layer, not in a faithful copy of the source.
 | `olist_products_dataset.csv` | `product_name_lenght` | `product_name_length` |
 | `olist_products_dataset.csv` | `product_description_lenght` | `product_description_length` |
 
+Table names drop the `olist_` prefix and the `_dataset` suffix that only exist because
+these files were published as a Kaggle download: `olist_order_items_dataset.csv` loads
+into `order_items`. `product_category_name_translation` keeps its name.
+
 ## 4. Type decisions
 
 Schemas are declared explicitly rather than auto-detected, because two of the choices

@@ -33,3 +33,5 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Import the package from src without depending on an editable install being present.
+pythonpath = ["src"]
