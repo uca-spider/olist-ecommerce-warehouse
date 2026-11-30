@@ -189,9 +189,16 @@ def test_an_unparseable_timestamp_is_rejected():
 
 
 def test_a_date_only_timestamp_is_accepted():
-    result = check(ORDERS, order_approved_at="2017-05-16")
+    # The source always writes a full timestamp here; accepting the short form is
+    # leniency for a future feed, not something the current data needs.
+    result = check(ORDERS, order_approved_at="2017-05-17")
 
-    assert result.values["order_approved_at"] == datetime(2017, 5, 16, 0, 0, 0)
+    assert result.values["order_approved_at"] == datetime(2017, 5, 17, 0, 0, 0)
+
+
+def test_a_date_only_timestamp_is_still_held_to_the_sequence_rule():
+    # Midnight on the purchase day really is before a purchase at 15:05:35.
+    assert "order_approved_at precedes" in reason(ORDERS, order_approved_at="2017-05-16")
 
 
 def test_a_date_column_carrying_a_time_is_rejected():
