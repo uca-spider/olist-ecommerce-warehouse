@@ -1,0 +1,180 @@
+# raw data profile: data/raw
+produced by scripts/profile_raw.py on python 3.14.4
+files found: 9 of 9
+
+## olist_customers_dataset.csv
+rows: 99441  columns: 5  file size: 9.0 MB
+header: customer_id,customer_unique_id,customer_zip_code_prefix,customer_city,customer_state
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: no
+presumed key (customer_id): distinct 99441  keys seen more than once 0  rows beyond the first 0  rows with a blank key part 0
+columns:
+  customer_id               STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 3844
+  customer_unique_id        STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 3935
+  customer_zip_code_prefix  INT64      nulls 0 (0.00%)  range 1003 .. 99990  len 5..5  distinct >200  leading-zero 23995
+  customer_city             STRING     nulls 0 (0.00%)  len 3..32  distinct >200
+  customer_state            STRING     nulls 0 (0.00%)  len 2..2  distinct 27
+
+## olist_geolocation_dataset.csv
+rows: 1000163  columns: 5  file size: 61.3 MB
+header: geolocation_zip_code_prefix,geolocation_lat,geolocation_lng,geolocation_city,geolocation_state
+ragged rows: 0  blank lines: 0  duplicate whole rows: 261831
+utf-8 BOM: no
+no presumed key for this file
+columns:
+  geolocation_zip_code_prefix  INT64      nulls 0 (0.00%)  range 1001 .. 99990  len 5..5  distinct >200  leading-zero 245733
+  geolocation_lat              FLOAT64    nulls 0 (0.00%)  range -36.6054 .. 45.0659  len 7..23  distinct >200
+  geolocation_lng              FLOAT64    nulls 0 (0.00%)  range -101.467 .. 121.105  len 7..19  distinct >200
+  geolocation_city             STRING     nulls 0 (0.00%)  len 2..38  distinct >200  padded 1
+  geolocation_state            STRING     nulls 0 (0.00%)  len 2..2  distinct 27
+
+## olist_order_items_dataset.csv
+rows: 112650  columns: 7  file size: 15.4 MB
+header: order_id,order_item_id,product_id,seller_id,shipping_limit_date,price,freight_value
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: no
+presumed key (order_id+order_item_id): distinct 112650  keys seen more than once 0  rows beyond the first 0  rows with a blank key part 0
+columns:
+  order_id             STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 4430
+  order_item_id        INT64      nulls 0 (0.00%)  range 1 .. 21  len 1..2  distinct 21
+  product_id           STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 4071
+  seller_id            STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 4074
+  shipping_limit_date  TIMESTAMP  nulls 0 (0.00%)  range 2016-09-19 00:15:34 .. 2020-04-09 22:35:08  len 19..19  distinct >200  with-time-of-day 112650/112650
+  price                FLOAT64    nulls 0 (0.00%)  range 0.85 .. 6735  len 4..7  distinct >200
+  freight_value        FLOAT64    nulls 0 (0.00%)  range 0 .. 409.68  len 4..6  distinct >200
+
+## olist_order_payments_dataset.csv
+rows: 103886  columns: 5  file size: 5.8 MB
+header: order_id,payment_sequential,payment_type,payment_installments,payment_value
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: no
+presumed key (order_id+payment_sequential): distinct 103886  keys seen more than once 0  rows beyond the first 0  rows with a blank key part 0
+columns:
+  order_id              STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 4059
+  payment_sequential    INT64      nulls 0 (0.00%)  range 1 .. 29  len 1..2  distinct 29
+  payment_type          STRING     nulls 0 (0.00%)  len 6..11  distinct 5  values boleto|credit_card|debit_card|not_defined|voucher
+  payment_installments  INT64      nulls 0 (0.00%)  range 0 .. 24  len 1..2  distinct 24
+  payment_value         FLOAT64    nulls 0 (0.00%)  range 0 .. 13664.1  len 4..8  distinct >200
+
+## olist_order_reviews_dataset.csv
+rows: 99224  columns: 7  file size: 14.5 MB
+header: review_id,order_id,review_score,review_comment_title,review_comment_message,review_creation_date,review_answer_timestamp
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: no
+presumed key (review_id): distinct 98410  keys seen more than once 789  rows beyond the first 814  rows with a blank key part 0
+  example repeated key: c444278834184f72b1484dfe47de7f97 x3
+  example repeated key: 308316408775d1600dad81bd3184556d x3
+  example repeated key: 2d6ac45f859465b5c185274a1c929637 x3
+columns:
+  review_id                STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 3793
+  order_id                 STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 3922
+  review_score             INT64      nulls 0 (0.00%)  range 1 .. 5  len 1..1  distinct 5  values 1|2|3|4|5
+  review_comment_title     STRING     nulls 87656 (88.34%)  mixed[int=307, text=11261]  range 0 .. 10000000000000  len 1..26  distinct >200  padded 1998  leading-zero 5
+  review_comment_message   STRING     nulls 58247 (58.70%)  mixed[int=28, text=40949]  range 0 .. 10  len 1..208  distinct >200  padded 9451  embedded-newlines 3852  leading-zero 5
+  review_creation_date     TIMESTAMP  nulls 0 (0.00%)  range 2016-10-02 00:00:00 .. 2018-08-31 00:00:00  len 19..19  distinct >200  with-time-of-day 85/99224
+  review_answer_timestamp  TIMESTAMP  nulls 0 (0.00%)  range 2016-10-07 18:32:28 .. 2018-10-29 12:27:35  len 19..19  distinct >200  with-time-of-day 99223/99224
+
+## olist_orders_dataset.csv
+rows: 99441  columns: 8  file size: 17.7 MB
+header: order_id,customer_id,order_status,order_purchase_timestamp,order_approved_at,order_delivered_carrier_date,order_delivered_customer_date,order_estimated_delivery_date
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: no
+presumed key (order_id): distinct 99441  keys seen more than once 0  rows beyond the first 0  rows with a blank key part 0
+columns:
+  order_id                       STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 3922
+  customer_id                    STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 3844
+  order_status                   STRING     nulls 0 (0.00%)  len 7..11  distinct 8  values approved|canceled|created|delivered|invoiced|processing|shipped|unavailable
+  order_purchase_timestamp       TIMESTAMP  nulls 0 (0.00%)  range 2016-09-04 21:15:19 .. 2018-10-17 17:30:18  len 19..19  distinct >200  with-time-of-day 99440/99441
+  order_approved_at              TIMESTAMP  nulls 160 (0.16%)  range 2016-09-15 12:16:38 .. 2018-09-03 17:40:06  len 19..19  distinct >200  with-time-of-day 99281/99281
+  order_delivered_carrier_date   TIMESTAMP  nulls 1783 (1.79%)  range 2016-10-08 10:34:01 .. 2018-09-11 19:48:28  len 19..19  distinct >200  with-time-of-day 97657/97658
+  order_delivered_customer_date  TIMESTAMP  nulls 2965 (2.98%)  range 2016-10-11 13:46:32 .. 2018-10-17 13:22:46  len 19..19  distinct >200  with-time-of-day 96476/96476
+  order_estimated_delivery_date  TIMESTAMP  nulls 0 (0.00%)  range 2016-09-30 00:00:00 .. 2018-11-12 00:00:00  len 19..19  distinct >200  with-time-of-day 0/99441
+
+## olist_products_dataset.csv
+rows: 32951  columns: 9  file size: 2.4 MB
+header: product_id,product_category_name,product_name_lenght,product_description_lenght,product_photos_qty,product_weight_g,product_length_cm,product_height_cm,product_width_cm
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: no
+presumed key (product_id): distinct 32951  keys seen more than once 0  rows beyond the first 0  rows with a blank key part 0
+columns:
+  product_id                  STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 1277
+  product_category_name       STRING     nulls 610 (1.85%)  len 3..46  distinct 73
+  product_name_lenght         INT64      nulls 610 (1.85%)  range 5 .. 76  len 1..2  distinct 66
+  product_description_lenght  INT64      nulls 610 (1.85%)  range 4 .. 3992  len 1..4  distinct >200
+  product_photos_qty          INT64      nulls 610 (1.85%)  range 1 .. 20  len 1..2  distinct 19
+  product_weight_g            INT64      nulls 2 (0.01%)  range 0 .. 40425  len 1..5  distinct >200
+  product_length_cm           INT64      nulls 2 (0.01%)  range 7 .. 105  len 1..3  distinct 99
+  product_height_cm           INT64      nulls 2 (0.01%)  range 2 .. 105  len 1..3  distinct 102
+  product_width_cm            INT64      nulls 2 (0.01%)  range 6 .. 118  len 1..3  distinct 95
+
+## olist_sellers_dataset.csv
+rows: 3095  columns: 4  file size: 0.2 MB
+header: seller_id,seller_zip_code_prefix,seller_city,seller_state
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: no
+presumed key (seller_id): distinct 3095  keys seen more than once 0  rows beyond the first 0  rows with a blank key part 0
+columns:
+  seller_id               STRING     nulls 0 (0.00%)  len 32..32  distinct >200  leading-zero 125
+  seller_zip_code_prefix  INT64      nulls 0 (0.00%)  range 1001 .. 99730  len 5..5  distinct >200  leading-zero 1027
+  seller_city             STRING     nulls 0 (0.00%)  mixed[int=1, text=3094]  range 4482255 .. 4482255  len 2..40  distinct >200  leading-zero 1
+  seller_state            STRING     nulls 0 (0.00%)  len 2..2  distinct 23
+
+## product_category_name_translation.csv
+rows: 71  columns: 2  file size: 0.0 MB
+header: product_category_name,product_category_name_english
+ragged rows: 0  blank lines: 0  duplicate whole rows: 0
+utf-8 BOM: yes
+presumed key (product_category_name): distinct 71  keys seen more than once 0  rows beyond the first 0  rows with a blank key part 0
+columns:
+  product_category_name          STRING     nulls 0 (0.00%)  len 3..46  distinct 71
+  product_category_name_english  STRING     nulls 0 (0.00%)  len 3..39  distinct 71
+
+## cross-file checks
+orders with no row in olist_order_items_dataset.csv: 775 of 99441 (0.78%)  e.g. 0010dedd556712d7bb69a19cb7bbd37a, 00a500bc03bc4ec968e574c2553bed4b, 00b1cb0320190ca0daa2c88b35206009
+olist_order_items_dataset.csv: distinct order_id not present in orders: 0 of 98666 (0.00%)
+orders with no row in olist_order_payments_dataset.csv: 1 of 99441 (0.00%)  e.g. bfbd0f9bdef84302105ad712db648a6c
+olist_order_payments_dataset.csv: distinct order_id not present in orders: 0 of 99440 (0.00%)
+orders with no row in olist_order_reviews_dataset.csv: 768 of 99441 (0.77%)  e.g. 00143d0f86d6fbd9f9b38ab440ac16f5, 00335b686d693c7d72deeb12f8e89227, 00a77f9cc25b05b2004752593d7b8888
+olist_order_reviews_dataset.csv: distinct order_id not present in orders: 0 of 98673 (0.00%)
+orders whose customer_id is not in customers: 0 of 99441 (0.00%)
+customers with no order: 0 of 99441 (0.00%)
+customer_unique_id: 96096 distinct across 99441 rows, 2997 seen more than once (most frequent appears 17 times)
+order_items product_id not found in olist_products_dataset.csv: 0 of 32951 (0.00%)
+order_items seller_id not found in olist_sellers_dataset.csv: 0 of 3095 (0.00%)
+reviews: 99224 rows, 98410 distinct review_id, 98673 distinct order_id, 99224 distinct (review_id, order_id)
+(review_id, order_id) pairs seen more than once: 0 (rows beyond the first 0)
+review_id covering more than one order_id: 789
+order_id covered by more than one review_id: 547
+  review_id on several orders: 00130cbe1f9d422698c812ed8ded1919 -> ['04a28263e085d399c97ae49e0b477efa', 'dfcdfc43867d1c1381bfaf62d6b9c195']
+  review_id on several orders: 0115633a9c298b6a98bcbe4eee75345f -> ['0c9850b2c179c1ef60d2855e2751d1fa', '78a4201f58af3463bdab842eea4bc801']
+  review_id on several orders: 0174caf0ee5964646040cd94e15ac95e -> ['74db91e33b4e1fd865356c89a61abf1f', 'f93a732712407c02dce5dd5088d0f47b']
+  order_id with several reviews: 0035246a40f520710769010f752e7507 -> ['2a74b0559eb58fc1ff842ecc999594cb', '89a02c45c340aeeb1354a24e7d4b2c1e']
+  order_id with several reviews: 013056cfe49763c6f66bda03396c5ee3 -> ['73413b847f63e02bc752b364f6d05ee9', 'ab30810c29da5da8045216f0f62652a2']
+  order_id with several reviews: 0176a6846bcb3b0d3aa3116a9a768597 -> ['830636803620cdf8b6ffaf1b2f6e92b2', 'd8e8c42271c8fb67b9dad95d98c8ff80']
+products: 32951 rows, 610 with a blank category, 610 with a blank product_name_lenght, 610 blank in both, 2 with a blank product_weight_g
+product categories: 74 distinct values in products, 71 in the translation file, 610 product rows with a blank category
+categories with no translation: ['pc_gamer', 'portateis_cozinha_e_preparadores_de_alimentos']
+translations never used by a product: []
+geolocation: 1000163 rows, 19015 distinct zip code prefixes
+coordinates outside a rough Brazil bounding box: 42 (0.00%), unparsable coordinates: 0
+customer_zip_code_prefix values with no geolocation row: 157 of 14994 (1.05%)  e.g. 02140, 06930, 07412
+seller_zip_code_prefix values with no geolocation row: 7 of 2246 (0.31%)  e.g. 02285, 07412, 37708
+
+### orders: timestamp sequence and completeness by status
+out-of-sequence pairs:
+  order_delivered_carrier_date < order_approved_at: 1359
+  order_delivered_carrier_date < order_purchase_timestamp: 166
+  order_delivered_customer_date < order_delivered_carrier_date: 23
+delivered later than estimated: 7827 of 96476 orders that have both dates
+purchase dates: 634 distinct days from 2016-09-04 to 2018-10-17, 774 days in the span, 140 of them with no order
+orders per day: min 1  max 1176  mean 156.8
+busiest days: 2017-11-24 (1176), 2017-11-25 (499), 2017-11-27 (403)
+nulls per status:
+  delivered    rows=96478  purchase_timestamp:null=0  approved_at:null=14  delivered_carrier_date:null=2  delivered_customer_date:null=8
+  shipped      rows=1107   purchase_timestamp:null=0  approved_at:null=0  delivered_carrier_date:null=0  delivered_customer_date:null=1107
+  canceled     rows=625    purchase_timestamp:null=0  approved_at:null=141  delivered_carrier_date:null=550  delivered_customer_date:null=619
+  unavailable  rows=609    purchase_timestamp:null=0  approved_at:null=0  delivered_carrier_date:null=609  delivered_customer_date:null=609
+  invoiced     rows=314    purchase_timestamp:null=0  approved_at:null=0  delivered_carrier_date:null=314  delivered_customer_date:null=314
+  processing   rows=301    purchase_timestamp:null=0  approved_at:null=0  delivered_carrier_date:null=301  delivered_customer_date:null=301
+  created      rows=5      purchase_timestamp:null=0  approved_at:null=5  delivered_carrier_date:null=5  delivered_customer_date:null=5
+  approved     rows=2      purchase_timestamp:null=0  approved_at:null=0  delivered_carrier_date:null=2  delivered_customer_date:null=2
