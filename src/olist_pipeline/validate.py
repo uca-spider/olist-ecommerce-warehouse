@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 from olist_pipeline.schemas import Column, Table
 
@@ -44,10 +45,15 @@ class SourceError(RuntimeError):
 
 @dataclass(frozen=True)
 class ValidRow:
-    """A row that passed every rule, with its values converted to Python types."""
+    """A row that passed every rule, with its values converted to Python types.
+
+    The raw row is kept so that a later stage can still quarantine this row with its
+    original contents: the splitter rejects a child row whose parent order is absent.
+    """
 
     row_number: int
-    values: dict[str, object]
+    values: dict[str, Any]
+    raw: dict[str, str | None]
 
 
 @dataclass(frozen=True)
@@ -67,14 +73,19 @@ class Rejection:
 
 @dataclass(frozen=True)
 class ValidationOutcome:
-    """The result of validating one whole file."""
+    """Counts and reasons from validating one whole file.
 
-    valid: list[ValidRow]
+    Deliberately holds no valid rows: geolocation has 1,000,163 of them, and the only
+    callers of this type are `olist validate` and the dry run, which report numbers.
+    """
+
+    source_rows: int
+    valid_rows: int
     rejected: list[Rejection]
 
     @property
-    def source_rows(self) -> int:
-        return len(self.valid) + len(self.rejected)
+    def reconciles(self) -> bool:
+        return self.source_rows == self.valid_rows + len(self.rejected)
 
 
 def read_source(table: Table, path: Path) -> Iterator[SourceRow]:
@@ -118,15 +129,19 @@ def validate_rows(table: Table, rows: Iterable[SourceRow]) -> Iterator[ValidRow 
 
 
 def validate_file(table: Table, path: Path) -> ValidationOutcome:
-    """Validate a whole file. Used by `olist validate` and by `--dry-run`."""
-    valid: list[ValidRow] = []
+    """Validate a whole file, counting rows instead of keeping them."""
+    valid_rows = 0
     rejected: list[Rejection] = []
     for result in validate_rows(table, read_source(table, path)):
         if isinstance(result, Rejection):
             rejected.append(result)
         else:
-            valid.append(result)
-    return ValidationOutcome(valid=valid, rejected=rejected)
+            valid_rows += 1
+    return ValidationOutcome(
+        source_rows=valid_rows + len(rejected),
+        valid_rows=valid_rows,
+        rejected=rejected,
+    )
 
 
 def validate_row(
@@ -148,7 +163,7 @@ def validate_row(
         reason = f"too few fields: expected {expected}, found {expected - len(absent)}"
         return _reject(table, row_number, row, reason)
 
-    values: dict[str, object] = {}
+    values: dict[str, Any] = {}
     for column in table.columns:
         if column.derived:
             # Filled in by the splitter, which knows the parent order's date.
@@ -188,7 +203,7 @@ def validate_row(
                 f"{later_name} precedes {earlier_name}: {later} before {earlier}",
             )
 
-    return ValidRow(row_number=row_number, values=values)
+    return ValidRow(row_number=row_number, values=values, raw=dict(row))
 
 
 def _reject(table: Table, row_number: int, row: dict[str, object], reason: str) -> Rejection:

@@ -413,10 +413,12 @@ def test_read_source_strips_a_byte_order_mark(tmp_path):
         encoding="utf-8-sig",
     )
 
-    outcome = validate_file(schemas.table("product_category_name_translation"), path)
+    table = schemas.table("product_category_name_translation")
 
-    assert outcome.source_rows == 1
-    assert outcome.valid[0].values["product_category_name"] == "artes"
+    results = list(validate_rows(table, read_source(table, path)))
+
+    assert len(results) == 1
+    assert results[0].values["product_category_name"] == "artes"
 
 
 def test_an_unexpected_header_stops_the_run(tmp_path):
@@ -454,7 +456,8 @@ def test_validate_file_reconciles_its_own_counts(tmp_path):
     outcome = validate_file(schemas.table("sellers"), path)
 
     assert outcome.source_rows == 3
-    assert len(outcome.valid) == 1
+    assert outcome.valid_rows == 1
+    assert outcome.reconciles
     assert [rejection.reason for rejection in outcome.rejected] == [
         "required column seller_id is empty",
         "duplicate key: seller_id=s1",
