@@ -8,10 +8,11 @@ No test here reaches the network: the client is handed in, and it is a fake.
 """
 
 import pytest
-from fakes import FakeClient
-from samples import item, order, payment, review, write_every_table, write_table
 
 from olist_pipeline.cli import EXIT_CANNOT_RUN, EXIT_DID_NOT_RECONCILE, EXIT_OK, main
+
+from fakes import FakeClient
+from samples import item, order, payment, review, write_every_table, write_table
 
 ENVIRON = {
     "GCP_PROJECT_ID": "my-project",

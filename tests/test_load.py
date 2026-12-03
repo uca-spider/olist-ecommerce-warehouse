@@ -9,7 +9,6 @@ from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
-from fakes import FakeClient
 
 from olist_pipeline import schemas
 from olist_pipeline.config import Config
@@ -27,6 +26,8 @@ from olist_pipeline.load import (
     schema_for,
 )
 from olist_pipeline.validate import ValidRow
+
+from fakes import FakeClient
 
 ORDERS = schemas.table("orders")
 ITEMS = schemas.table("order_items")

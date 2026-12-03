@@ -31,6 +31,10 @@ src = ["src", "tests", "scripts"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.isort]
+# fakes and samples are test helpers living next to the tests, not dependencies.
+known-local-folder = ["fakes", "samples"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Import the package from src without depending on an editable install being present.
