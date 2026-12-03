@@ -240,3 +240,42 @@ def test_a_quarantined_row_can_be_traced_back_to_its_line():
     names = {column.name for column in QUARANTINE_COLUMNS}
 
     assert {"table_name", "source_file", "row_number", "reason", "raw_row"} <= names
+
+
+# --- the destinations this pipeline writes ----------------------------------------
+
+
+def test_every_destination_is_a_raw_table_or_an_audit_table():
+    assert set(schemas.DESTINATION_TABLES) == {table.name for table in TABLES} | {
+        "quarantine",
+        "load_audit",
+    }
+
+
+def test_a_raw_table_resolves_to_its_own_columns():
+    assert schemas.columns_for("orders") == schemas.table("orders").columns
+
+
+def test_an_audit_table_resolves_to_its_own_columns():
+    assert schemas.columns_for("quarantine") == QUARANTINE_COLUMNS
+    assert schemas.columns_for("load_audit") == LOAD_AUDIT_COLUMNS
+
+
+def test_an_unknown_destination_has_no_columns():
+    with pytest.raises(KeyError, match="unknown table"):
+        schemas.columns_for("orders_backup")
+
+
+def test_a_dated_table_is_partitioned_on_the_column_it_was_split_by():
+    assert schemas.partition_column_for("orders") == "order_purchase_timestamp"
+    assert schemas.partition_column_for("order_items") == PARENT_DATE_COLUMN
+
+
+def test_a_reference_table_is_not_partitioned():
+    assert schemas.partition_column_for("geolocation") is None
+
+
+def test_the_audit_tables_are_not_partitioned():
+    # They are small, they are read whole, and a run writes one row per table.
+    assert schemas.partition_column_for("quarantine") is None
+    assert schemas.partition_column_for("load_audit") is None

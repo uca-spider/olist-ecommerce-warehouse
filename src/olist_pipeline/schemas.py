@@ -285,6 +285,36 @@ LOAD_AUDIT_COLUMNS: tuple[Column, ...] = (
     Column("source_rows", "INT64", REQUIRED),
     Column("loaded_rows", "INT64", REQUIRED),
     Column("rejected_rows", "INT64", REQUIRED),
+    #: Valid rows belonging to a day the run did not cover, so that a run over one
+    #: day still accounts for every row of its source file.
+    Column("skipped_rows", "INT64", REQUIRED),
     Column("reconciled", "BOOL", REQUIRED),
     Column("dry_run", "BOOL", REQUIRED),
 )
+
+#: The two tables this pipeline writes that are not a copy of a source file.
+AUDIT_COLUMNS: dict[str, tuple[Column, ...]] = {
+    QUARANTINE_TABLE: QUARANTINE_COLUMNS,
+    LOAD_AUDIT_TABLE: LOAD_AUDIT_COLUMNS,
+}
+
+#: Every table this pipeline writes, raw tables first.
+DESTINATION_TABLES: tuple[str, ...] = tuple(item.name for item in TABLES) + tuple(AUDIT_COLUMNS)
+
+
+def columns_for(table_name: str) -> tuple[Column, ...]:
+    """The columns of any destination, whether it mirrors a file or records a run."""
+    if table_name in AUDIT_COLUMNS:
+        return AUDIT_COLUMNS[table_name]
+    return table(table_name).columns
+
+
+def partition_column_for(table_name: str) -> str | None:
+    """The column a destination is partitioned by, or None when it is not.
+
+    The audit tables are deliberately unpartitioned: they are small, they are read
+    whole, and one run writes one row per table into them.
+    """
+    if table_name in AUDIT_COLUMNS:
+        return None
+    return table(table_name).partition_column
