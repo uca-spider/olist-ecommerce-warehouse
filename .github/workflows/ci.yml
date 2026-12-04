@@ -28,6 +28,31 @@ jobs:
         run: uv run ruff format --check .
 
       # No GCP credentials are configured here, and none are needed: the test suite
-      # loads against a fake client and never reaches the network.
+      # loads against a fake client and never reaches the network. This is also what
+      # catches a schema exported to Terraform that no longer matches schemas.py.
       - name: Test
         run: uv run pytest -q
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 1.6.0 is the floor versions.tf declares, for the same reason the job above
+      # runs Python 3.12: a floor nothing ever runs is a guess.
+      - name: Install Terraform 1.6.0
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.6.0"
+
+      # Recursive, so a .tf file added outside terraform/ is still checked.
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      # No credentials are configured and none are needed. validate makes no call to
+      # the Google API, and -backend=false stops init from initialising any state.
+      - name: Validate
+        working-directory: terraform
+        run: |
+          terraform init -backend=false
+          terraform validate
