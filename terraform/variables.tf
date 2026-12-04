@@ -1,10 +1,21 @@
+# These checks use regexall rather than the more common can(regex(...)). The
+# difference matters: can() swallows a broken pattern and reports it as a bad
+# value, so a typo in the regex becomes a false accusation against the input.
+# regexall returns an empty list when nothing matches, so a pattern that cannot
+# compile fails as the error it is. Lengths are checked with length(), because
+# RE2 refuses a repeat count above 1000.
+
 variable "project_id" {
   description = "The GCP project that owns the dataset. It must already exist and have billing enabled; this configuration does not create it."
   type        = string
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
-    error_message = "A project id is 6 to 30 characters of lower case letters, digits and hyphens, and starts with a letter."
+    condition = (
+      length(regexall("^[a-z][a-z0-9-]*[a-z0-9]$", var.project_id)) > 0
+      && length(var.project_id) >= 6
+      && length(var.project_id) <= 30
+    )
+    error_message = "A project id is 6 to 30 characters of lower case letters, digits and hyphens, starts with a letter and does not end with a hyphen."
   }
 }
 
@@ -24,7 +35,10 @@ variable "raw_dataset" {
   default     = "olist_raw"
 
   validation {
-    condition     = can(regex("^[a-zA-Z0-9_]{1,1024}$", var.raw_dataset))
-    error_message = "A dataset id holds only letters, digits and underscores."
+    condition = (
+      length(regexall("^[a-zA-Z0-9_]+$", var.raw_dataset)) > 0
+      && length(var.raw_dataset) <= 1024
+    )
+    error_message = "A dataset id holds only letters, digits and underscores, and is at most 1024 characters."
   }
 }

@@ -38,4 +38,6 @@ known-local-folder = ["fakes", "samples"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Import the package from src without depending on an editable install being present.
-pythonpath = ["src"]
+# scripts is here so the schema export can be tested as the code it is, rather than
+# only through the files it happens to have written.
+pythonpath = ["src", "scripts"]
