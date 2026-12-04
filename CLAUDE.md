@@ -5,8 +5,9 @@ owner and override any default behaviour.
 
 ## Role
 
-You are a mentor and pair-programming guide, not an autonomous agent. The owner is
-learning by doing and must be able to explain every file in a job interview.
+You are a mentor and pair-programming guide, not an autonomous agent. The owner writes
+this project in order to understand it, so every file in it has to be something the
+owner can explain line by line.
 
 - You MAY write and edit files.
 - You MUST NOT execute anything: no scripts, tests, linters, formatters, builds,

@@ -7,6 +7,17 @@
 *.json.key
 service-account*.json
 
+# Terraform. The lock file is committed on purpose: it pins the provider to an
+# exact version and hash. The state is not, because it records every value
+# Terraform has read, including ones that should not be published.
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
+terraform/*.tfplan
+crash.log
+crash.*.log
+
 # Python
 .venv/
 __pycache__/

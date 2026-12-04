@@ -1,0 +1,11 @@
+# Copy this to terraform.tfvars and fill in the two values. terraform.tfvars is
+# git-ignored; this example is committed and holds nothing real.
+
+# The project must already exist and have billing enabled.
+project_id = ""
+
+# Where the dataset lives. Fixed at creation: changing it later means deleting
+# the dataset and loading everything again.
+bq_location = ""
+
+# raw_dataset defaults to olist_raw. Set it only to override that.
