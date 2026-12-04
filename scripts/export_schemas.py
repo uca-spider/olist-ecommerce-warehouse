@@ -18,10 +18,19 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from olist_pipeline.schemas import DESTINATION_TABLES, columns_for
+from olist_pipeline.schemas import (
+    AUDIT_COLUMNS,
+    DESTINATION_TABLES,
+    columns_for,
+    partition_column_for,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = REPO_ROOT / "terraform" / "schemas"
+
+#: Kept out of SCHEMA_DIR on purpose: that directory holds one file per table and
+#: nothing else, so an unexpected file in it means a table was removed.
+TABLES_PATH = REPO_ROOT / "terraform" / "tables.json"
 
 #: schemas.py names types the way GoogleSQL does. The BigQuery REST API reports three
 #: of them back under its own older names, and a file that already says what the API
@@ -72,24 +81,60 @@ def render_schema(table_name: str) -> str:
     return f"[\n{body}\n]\n"
 
 
+def table_inventory() -> dict[str, dict[str, str | None]]:
+    """What Terraform needs about each destination besides its columns.
+
+    Which tables are partitioned, and on which column, is already a decision recorded
+    in schemas.py. Listing it again in HCL would put it in two places, so it is
+    exported like the schemas are.
+    """
+    return {
+        table_name: {
+            "layer": "audit" if table_name in AUDIT_COLUMNS else "raw",
+            "partition_column": partition_column_for(table_name),
+        }
+        for table_name in DESTINATION_TABLES
+    }
+
+
+def render_inventory() -> str:
+    """The exact text of tables.json, one table per line."""
+    lines = [
+        f"  {json.dumps(table_name)}: {json.dumps(meta, separators=(', ', ': '))}"
+        for table_name, meta in table_inventory().items()
+    ]
+    body = ",\n".join(lines)
+    return f"{{\n{body}\n}}\n"
+
+
 def stale_files() -> list[Path]:
     """Committed schemas for destinations schemas.py no longer declares."""
     found = SCHEMA_DIR.glob("*.json")
     return sorted(path for path in found if path.stem not in DESTINATION_TABLES)
 
 
+def write_if_changed(path: Path, text: str) -> bool:
+    """Write the file only when its contents would differ, and say whether it did.
+
+    Rewriting an identical file would change its timestamp for no reason, which makes
+    a re-run look like it did something.
+    """
+    if path.exists() and path.read_text(encoding="utf-8") == text:
+        return False
+    path.write_text(text, encoding="utf-8")
+    print(f"wrote {path.relative_to(REPO_ROOT)}")
+    return True
+
+
 def main() -> int:
     SCHEMA_DIR.mkdir(parents=True, exist_ok=True)
 
-    changed = 0
+    written = 0
     for table_name in DESTINATION_TABLES:
-        path = schema_path(table_name)
-        text = render_schema(table_name)
-        if path.exists() and path.read_text(encoding="utf-8") == text:
-            continue
-        path.write_text(text, encoding="utf-8")
-        changed += 1
-        print(f"wrote {path.relative_to(REPO_ROOT)}")
+        if write_if_changed(schema_path(table_name), render_schema(table_name)):
+            written += 1
+    if write_if_changed(TABLES_PATH, render_inventory()):
+        written += 1
 
     # Deleting is left to you: an unexpected file here means a table was removed from
     # schemas.py, and that is worth looking at rather than tidying away.
@@ -97,7 +142,8 @@ def main() -> int:
     for path in stale:
         print(f"no longer declared, delete it: {path.relative_to(REPO_ROOT)}")
 
-    print(f"{len(DESTINATION_TABLES)} schemas, {changed} written, {len(stale)} stale")
+    total = len(DESTINATION_TABLES) + 1
+    print(f"{total} files, {written} written, {len(stale)} stale")
     return 1 if stale else 0
 
 

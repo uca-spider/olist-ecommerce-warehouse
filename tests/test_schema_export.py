@@ -15,10 +15,13 @@ import pytest
 from export_schemas import (
     API_TYPES,
     SCHEMA_DIR,
+    TABLES_PATH,
     api_type,
+    render_inventory,
     render_schema,
     schema_fields,
     schema_path,
+    table_inventory,
 )
 from olist_pipeline.schemas import ALLOWED_TYPES, DESTINATION_TABLES, NULLABLE, REQUIRED
 
@@ -80,3 +83,39 @@ def test_a_renamed_column_is_exported_under_its_bigquery_name() -> None:
     names = [field["name"] for field in schema_fields("products")]
     assert "product_name_length" in names
     assert "product_name_lenght" not in names
+
+
+def test_the_committed_inventory_matches_schemas_py() -> None:
+    assert TABLES_PATH.exists(), "run: uv run python scripts/export_schemas.py"
+    assert TABLES_PATH.read_text(encoding="utf-8") == render_inventory()
+
+
+def test_the_inventory_covers_every_destination_in_order() -> None:
+    assert list(table_inventory()) == list(DESTINATION_TABLES)
+
+
+def test_the_inventory_is_valid_json_with_one_line_per_table() -> None:
+    text = render_inventory()
+    assert json.loads(text) == table_inventory()
+    assert len(text.splitlines()) == len(DESTINATION_TABLES) + 2
+
+
+def test_exactly_the_four_order_tables_are_partitioned() -> None:
+    partitioned = {
+        name for name, meta in table_inventory().items() if meta["partition_column"] is not None
+    }
+    assert partitioned == {"orders", "order_items", "order_payments", "order_reviews"}
+
+
+def test_the_child_tables_are_partitioned_on_the_column_the_pipeline_derives() -> None:
+    inventory = table_inventory()
+    assert inventory["orders"]["partition_column"] == "order_purchase_timestamp"
+    for child in ("order_items", "order_payments", "order_reviews"):
+        assert inventory[child]["partition_column"] == "order_purchase_date"
+
+
+def test_the_audit_tables_are_unpartitioned_and_labelled_as_audit() -> None:
+    inventory = table_inventory()
+    for table_name in ("quarantine", "load_audit"):
+        assert inventory[table_name]["partition_column"] is None
+        assert inventory[table_name]["layer"] == "audit"

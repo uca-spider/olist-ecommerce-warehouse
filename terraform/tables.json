@@ -1,0 +1,13 @@
+{
+  "orders": {"layer": "raw", "partition_column": "order_purchase_timestamp"},
+  "order_items": {"layer": "raw", "partition_column": "order_purchase_date"},
+  "order_payments": {"layer": "raw", "partition_column": "order_purchase_date"},
+  "order_reviews": {"layer": "raw", "partition_column": "order_purchase_date"},
+  "customers": {"layer": "raw", "partition_column": null},
+  "sellers": {"layer": "raw", "partition_column": null},
+  "products": {"layer": "raw", "partition_column": null},
+  "geolocation": {"layer": "raw", "partition_column": null},
+  "product_category_name_translation": {"layer": "raw", "partition_column": null},
+  "quarantine": {"layer": "audit", "partition_column": null},
+  "load_audit": {"layer": "audit", "partition_column": null}
+}
