@@ -8,4 +8,10 @@ project_id = ""
 # the dataset and loading everything again.
 bq_location = ""
 
-# raw_dataset defaults to olist_raw. Set it only to override that.
+# Who may run the pipeline as its service account, without a key existing. Use your
+# own account here, written with the user: prefix. Leave the list empty and the
+# account can still be created, but nothing on a laptop can act as it.
+impersonators = []
+
+# raw_dataset defaults to olist_raw, and pipeline_service_account to olist-ingestion.
+# Set either only to override it.

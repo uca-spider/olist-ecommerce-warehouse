@@ -1,14 +1,27 @@
-# A project created through the Console already has the BigQuery API enabled, so
-# the first apply usually adopts this rather than changing anything. Declaring
-# it is still worth the four lines: it states the dependency, and an apply into
-# a project that does not have it enables it instead of failing with a
-# permission error that does not mention the API.
-resource "google_project_service" "bigquery" {
-  project = var.project_id
-  service = "bigquery.googleapis.com"
+# A project created through the Console already has these enabled, so the first apply
+# usually adopts them rather than changing anything. Declaring them is still worth the
+# lines: it states the dependency, and an apply into a project that does not have them
+# enables them instead of failing with a permission error that never mentions an API.
+#
+# disable_on_destroy is false everywhere here on purpose. Disabling an API would reach
+# outside what this configuration owns and break anything else in the project using it.
 
-  # Leaving the API enabled on destroy is deliberate. Disabling it would reach
-  # outside what this configuration owns and break anything else in the project
-  # that uses BigQuery.
+resource "google_project_service" "bigquery" {
+  project            = var.project_id
+  service            = "bigquery.googleapis.com"
+  disable_on_destroy = false
+}
+
+# Creating the service account goes through this one.
+resource "google_project_service" "iam" {
+  project            = var.project_id
+  service            = "iam.googleapis.com"
+  disable_on_destroy = false
+}
+
+# Setting IAM on the project itself goes through this one.
+resource "google_project_service" "cloudresourcemanager" {
+  project            = var.project_id
+  service            = "cloudresourcemanager.googleapis.com"
   disable_on_destroy = false
 }

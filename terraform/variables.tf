@@ -29,6 +29,35 @@ variable "bq_location" {
   }
 }
 
+variable "pipeline_service_account" {
+  description = "The account id the pipeline runs as, without the project suffix."
+  type        = string
+  default     = "olist-ingestion"
+
+  validation {
+    condition = (
+      length(regexall("^[a-z][a-z0-9-]*[a-z0-9]$", var.pipeline_service_account)) > 0
+      && length(var.pipeline_service_account) >= 6
+      && length(var.pipeline_service_account) <= 30
+    )
+    error_message = "A service account id is 6 to 30 characters of lower case letters, digits and hyphens, and starts with a letter."
+  }
+}
+
+variable "impersonators" {
+  description = "Principals allowed to run the pipeline as its service account without a key, for example [\"user:someone@example.com\"]. Empty grants nobody that, and no key is created either way."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for principal in var.impersonators :
+      length(regexall("^(user|group|serviceAccount):[^@]+@[^@]+$", principal)) > 0
+    ])
+    error_message = "Prefix each principal with its type: user:, group: or serviceAccount:."
+  }
+}
+
 variable "raw_dataset" {
   description = "The dataset the ingestion CLI loads into. Must match RAW_DATASET in .env."
   type        = string

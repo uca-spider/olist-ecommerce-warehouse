@@ -21,6 +21,21 @@ output "unpartitioned_tables" {
   value       = sort(keys(google_bigquery_table.unpartitioned))
 }
 
+output "pipeline_service_account" {
+  description = "The account olist load should run as."
+  value       = google_service_account.pipeline.email
+}
+
+# Printed rather than documented, so the command carries the real account id and
+# cannot drift from it.
+output "impersonation_login" {
+  description = "Run once to authenticate as the pipeline account. Requires being listed in var.impersonators."
+  value = join(" ", [
+    "gcloud auth application-default login",
+    "--impersonate-service-account=${google_service_account.pipeline.email}",
+  ])
+}
+
 # The two phases meet here: these are the values phase 1 reads from the
 # environment, taken from the infrastructure that was just created rather than
 # typed twice.
