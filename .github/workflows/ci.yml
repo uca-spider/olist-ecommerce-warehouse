@@ -52,7 +52,7 @@ jobs:
       # No credentials are configured and none are needed. validate makes no call to
       # the Google API, and -backend=false stops init from initialising any state.
       - name: Validate
-        working-directory: terraform
+        working-directory: terraform/bigquery
         run: |
           terraform init -backend=false
           terraform validate

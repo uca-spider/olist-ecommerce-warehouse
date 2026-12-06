@@ -87,8 +87,8 @@ Terraform creates the dataset, the eleven tables with their partitioning, and th
 service account the pipeline runs as. The pipeline creates none of those. It writes
 rows into tables that already exist, and a load addressed at a table that does not
 exist is meant to fail rather than quietly create one: the loader's job is to put rows
-in a known place, not to invent places. The configuration is one root module in
-[terraform/](terraform/), with local state.
+in a known place, not to invent places. The configuration is a root module in
+[terraform/bigquery/](terraform/bigquery/), with local state.
 
 ### Who owns a column
 
@@ -100,7 +100,8 @@ committed next to the configuration that reads them:
 uv run python scripts/export_schemas.py
 ```
 
-That writes `terraform/schemas/<table>.json` and `terraform/tables.json`, which records
+That writes `terraform/bigquery/schemas/<table>.json` and a `tables.json` beside them,
+which records
 which tables exist, which are audit tables, and the column each partitioned table is
 partitioned on. Neither is edited by hand.
 [tests/test_schema_export.py](tests/test_schema_export.py) compares the committed files
@@ -119,7 +120,7 @@ Console and enable billing on it, then:
 
 ```bash
 gcloud auth application-default login
-cd terraform
+cd terraform/bigquery
 cp terraform.tfvars.example terraform.tfvars
 ```
 
@@ -289,7 +290,7 @@ uv run pytest -q
 And for the configuration:
 
 ```bash
-cd terraform
+cd terraform/bigquery
 terraform fmt -check
 terraform validate
 ```
@@ -316,7 +317,8 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
   role are what a load job into an existing table is documented to need. The first real
   load is what will confirm it, and a missing one will name itself in the error.
 - **Terraform state is a local file.** One person, one laptop: no locking, no shared
-  history. Moving it to a GCS bucket changes one block in `terraform/versions.tf`.
+  history. Moving it to a GCS bucket changes one block in
+  `terraform/bigquery/versions.tf`.
 - **A full history is 774 load jobs per dated table.** Loading one day at a time is
   what makes a day idempotent, and the price is one job per day per table.
 - **A daily run reads the whole file.** The source is a static CSV with no index, so

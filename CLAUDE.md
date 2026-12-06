@@ -49,8 +49,13 @@ The module layout is fixed:
 src/olist_pipeline/  config.py  schemas.py  validate.py  split.py  load.py  audit.py  cli.py
 ```
 
-Do not invent modules outside that list without asking first. Terraform lives in
-`terraform/` as one root module: no child modules, no remote state.
+Do not invent modules outside that list without asking first.
+
+Terraform is two root modules with their own state: `terraform/bigquery/` for the
+warehouse and `terraform/github/` for the repository itself. They are separate because
+they authenticate differently, GCP against Application Default Credentials and GitHub
+against a token, and because a mistake in one must not be able to reach the other. Do
+not merge them. No child modules, no remote state.
 
 ## Who owns what
 
@@ -59,7 +64,7 @@ pipeline owns rows and the audit trail, and must never create or alter a structu
 no `create_table`, no `ensure_dataset`, no schema update at run time. A load that
 addresses a table which does not exist is supposed to fail.
 
-`terraform/schemas/*.json` and `terraform/tables.json` are written by
+`terraform/bigquery/schemas/*.json` and `terraform/bigquery/tables.json` are written by
 `scripts/export_schemas.py` from `schemas.py`, and are committed. Never edit one by
 hand. A column, type, mode or partition column changes in `schemas.py` and is then
 exported; `tests/test_schema_export.py` fails when the two fall out of step.

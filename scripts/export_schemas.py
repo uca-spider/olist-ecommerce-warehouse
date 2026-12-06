@@ -26,11 +26,14 @@ from olist_pipeline.schemas import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_DIR = REPO_ROOT / "terraform" / "schemas"
+
+#: The warehouse root module. The repository one holds no schemas and reads none.
+TERRAFORM_DIR = REPO_ROOT / "terraform" / "bigquery"
+SCHEMA_DIR = TERRAFORM_DIR / "schemas"
 
 #: Kept out of SCHEMA_DIR on purpose: that directory holds one file per table and
 #: nothing else, so an unexpected file in it means a table was removed.
-TABLES_PATH = REPO_ROOT / "terraform" / "tables.json"
+TABLES_PATH = TERRAFORM_DIR / "tables.json"
 
 #: schemas.py names types the way GoogleSQL does. The BigQuery REST API reports three
 #: of them back under its own older names, and a file that already says what the API
