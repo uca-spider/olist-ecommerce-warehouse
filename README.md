@@ -6,7 +6,9 @@ row is kept with the reason it was refused, and every run is reconciled: the row
 file held must equal the rows BigQuery wrote, plus the rows that were refused, plus the
 rows belonging to a day the run did not cover.
 
-This is phase 1, the ingestion layer. A dbt star schema and a dashboard come later.
+Two phases are here: the ingestion layer, and the Terraform that creates the dataset,
+the tables and the identity the pipeline runs as. A dbt star schema and a dashboard
+come later.
 
 The dataset is from Brazil, covers a fixed historical period from 2016-09-04 to
 2018-10-17, and holds 1,550,922 rows across nine files. It is small. This project
@@ -76,7 +78,94 @@ Then fill in `.env`:
 | `DATA_DIR` | where the CSV files are, `data/raw` by default |
 
 Only the commands that talk to BigQuery need the first two. `olist validate` and
-`olist load --dry-run` run without them.
+`olist load --dry-run` run without them, and `terraform output -raw env_file` prints
+them once the infrastructure exists.
+
+## Infrastructure
+
+Terraform creates the dataset, the eleven tables with their partitioning, and the
+service account the pipeline runs as. The pipeline creates none of those. It writes
+rows into tables that already exist, and a load addressed at a table that does not
+exist is meant to fail rather than quietly create one: the loader's job is to put rows
+in a known place, not to invent places. The configuration is one root module in
+[terraform/](terraform/), with local state.
+
+### Who owns a column
+
+A column is declared once, in [schemas.py](src/olist_pipeline/schemas.py). Terraform
+cannot read Python, so the definitions are exported and the generated files are
+committed next to the configuration that reads them:
+
+```bash
+uv run python scripts/export_schemas.py
+```
+
+That writes `terraform/schemas/<table>.json` and `terraform/tables.json`, which records
+which tables exist, which are audit tables, and the column each partitioned table is
+partitioned on. Neither is edited by hand.
+[tests/test_schema_export.py](tests/test_schema_export.py) compares the committed files
+against `schemas.py` on every test run, so a column changed on one side and not
+exported fails in CI rather than against a table that is already wrong.
+
+Types are written with the names the BigQuery API reports, `INTEGER`, `FLOAT` and
+`BOOLEAN`, rather than the GoogleSQL names `schemas.py` uses. A file that already says
+what the API will say leaves `terraform plan` with nothing to reconcile.
+
+### Creating it
+
+The project is not Terraform's to create: that needs organisation level permissions,
+and a project is the worst thing to lose to a `terraform destroy`. Create one in the
+Console and enable billing on it, then:
+
+```bash
+gcloud auth application-default login
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `project_id` | the project you created |
+| `bq_location` | where the dataset lives, for example `asia-southeast2`. Fixed at creation |
+| `impersonators` | who may run the pipeline as its service account, as `["user:you@example.com"]` |
+
+```bash
+terraform init
+terraform plan
+terraform apply
+```
+
+`plan` reads what exists and creates nothing. `apply` is the only command here that
+creates anything.
+
+### Credentials
+
+No service account key is created, and none should be: a key is a credential with no
+expiry that can be copied out of a laptop or a log. The pipeline authenticates with
+Application Default Credentials and impersonates its service account, which mints a
+token that expires.
+
+```bash
+terraform output -raw impersonation_login
+```
+
+That prints the `gcloud auth application-default login` command with the account filled
+in. It works for the principals listed in `impersonators` and for nobody else.
+
+### What the pipeline is allowed to do
+
+`roles/bigquery.dataEditor` is the obvious role to grant, and it is too wide: it
+carries `bigquery.tables.create` and `bigquery.tables.delete`, so the pipeline would be
+able to drop the tables Terraform owns and recreate them in another shape. That is the
+whole thing Terraform owning them is supposed to prevent.
+
+The service account gets a custom role of three permissions on the dataset alone —
+`bigquery.tables.get`, `getData` and `updateData` — plus `roles/bigquery.jobUser` on
+the project, which a load needs because a BigQuery job is created against a project
+rather than a dataset.
+
+`bigquery.tables.update` is deliberately absent. The pipeline can replace the rows in
+a column. It cannot add, remove or retype one.
 
 ## Commands
 
@@ -197,9 +286,19 @@ uv run ruff format --check .
 uv run pytest -q
 ```
 
+And for the configuration:
+
+```bash
+cd terraform
+terraform fmt -check
+terraform validate
+```
+
 The test suite needs no credentials and makes no network call: the BigQuery client is
-replaced by a fake that reads back the JSON the loader streamed to it. CI runs these
-three commands on Python 3.12.
+replaced by a fake that reads back the JSON the loader streamed to it. `terraform
+validate` makes no call either. CI runs the first three on Python 3.12 and the last two
+on Terraform 1.6.0, which are the two floors this project declares; development happens
+on newer versions of both, so CI is what keeps the floors honest.
 
 `scripts/profile_raw.py` is the profiler the schemas and the rules were derived from.
 It uses the standard library only, so it runs before anything is installed:
@@ -210,10 +309,14 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
 
 ## Limitations
 
-- **No real load has happened yet.** The BigQuery dataset, the tables and their
-  partitioning are provisioned with Terraform in the next phase, and this CLI loads
-  into a dataset that already exists. Until then `--dry-run` is what exercises the
-  pipeline end to end.
+- **No real load has happened yet.** The dataset and its tables are declared in
+  Terraform and the configuration validates, but nothing has been applied to a real
+  project, so `--dry-run` is still what exercises the pipeline end to end.
+- **The permission set is reasoned, not observed.** The three permissions in the custom
+  role are what a load job into an existing table is documented to need. The first real
+  load is what will confirm it, and a missing one will name itself in the error.
+- **Terraform state is a local file.** One person, one laptop: no locking, no shared
+  history. Moving it to a GCS bucket changes one block in `terraform/versions.tf`.
 - **A full history is 774 load jobs per dated table.** Loading one day at a time is
   what makes a day idempotent, and the price is one job per day per table.
 - **A daily run reads the whole file.** The source is a static CSV with no index, so
@@ -231,5 +334,5 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
 - **The audit tables are not partitioned.** They are small and are read whole.
 - **The dataset is fixed and historical.** The daily loading here simulates a daily
   feed over data that has already stopped arriving.
-- Not in this phase: dbt, Terraform, orchestration, Spark, a dashboard, or staging
-  through Cloud Storage.
+- Not here yet: dbt, orchestration, Spark, a dashboard, or staging through Cloud
+  Storage.

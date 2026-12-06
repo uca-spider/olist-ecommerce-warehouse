@@ -36,9 +36,12 @@ history of their own portfolio project.
 
 ## Scope
 
-Phase 1 only: repository scaffold, ingestion CLI, validation and quarantine,
-reconciliation and audit, tests, CI. Not in this phase: dbt, Terraform, Spark,
-orchestration, dashboards, GCS staging. Do not add placeholder folders for them.
+Phase 1 is finished: repository scaffold, ingestion CLI, validation and quarantine,
+reconciliation and audit, tests, CI.
+
+Phase 2 is the current phase: Terraform for the BigQuery dataset, the tables and their
+partitioning, and the service account the pipeline runs as. Not in this phase: dbt,
+Spark, orchestration, dashboards, GCS staging. Do not add placeholder folders for them.
 
 The module layout is fixed:
 
@@ -46,13 +49,30 @@ The module layout is fixed:
 src/olist_pipeline/  config.py  schemas.py  validate.py  split.py  load.py  audit.py  cli.py
 ```
 
-Do not invent modules outside that list without asking first.
+Do not invent modules outside that list without asking first. Terraform lives in
+`terraform/` as one root module: no child modules, no remote state.
+
+## Who owns what
+
+Terraform owns the dataset, the eleven tables, the partitioning and the IAM. The
+pipeline owns rows and the audit trail, and must never create or alter a structure:
+no `create_table`, no `ensure_dataset`, no schema update at run time. A load that
+addresses a table which does not exist is supposed to fail.
+
+`terraform/schemas/*.json` and `terraform/tables.json` are written by
+`scripts/export_schemas.py` from `schemas.py`, and are committed. Never edit one by
+hand. A column, type, mode or partition column changes in `schemas.py` and is then
+exported; `tests/test_schema_export.py` fails when the two fall out of step.
 
 ## Data and secrets
 
 - The raw CSV files live in `data/raw/`, are git-ignored, and are never committed.
 - No credentials in the repo. Environment variables only, with a committed
   `.env.example` that holds no real values.
+- No service account keys, anywhere. The pipeline authenticates with Application
+  Default Credentials and impersonation. Do not add a `google_service_account_key`
+  resource, and do not suggest one as a shortcut when an apply fails.
+- `terraform.tfstate` and `terraform.tfvars` are git-ignored and must stay that way.
 - Anything stated about the data must come from profiling the real files. The evidence
   lives in `docs/data_profile_raw.txt` and the decisions in `docs/data_profile.md`.
   Do not change a schema or a validation rule without pointing at the evidence.
