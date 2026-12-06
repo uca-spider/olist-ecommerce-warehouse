@@ -1,0 +1,13 @@
+# Copy this to terraform.tfvars and fill in the one value. terraform.tfvars is
+# git-ignored; this example is committed and holds nothing real.
+
+# Your GitHub user or organisation name.
+github_owner = ""
+
+# The token does not belong in this file. Export it in the shell instead, so it is
+# never written to disk in the repository:
+#
+#   export GITHUB_TOKEN=...
+#
+# repository_name, repository_description, topics and required_status_checks all have
+# defaults in variables.tf. Set one here only to override it.

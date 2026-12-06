@@ -51,8 +51,17 @@ jobs:
 
       # No credentials are configured and none are needed. validate makes no call to
       # the Google API, and -backend=false stops init from initialising any state.
-      - name: Validate
+      # Two steps in one job rather than a matrix, deliberately. A matrix would name
+      # the checks "terraform (bigquery)" and "terraform (github)", and the branch
+      # protection rule in terraform/github requires a check called "terraform".
+      - name: Validate the warehouse module
         working-directory: terraform/bigquery
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Validate the repository module
+        working-directory: terraform/github
         run: |
           terraform init -backend=false
           terraform validate

@@ -87,8 +87,14 @@ Terraform creates the dataset, the eleven tables with their partitioning, and th
 service account the pipeline runs as. The pipeline creates none of those. It writes
 rows into tables that already exist, and a load addressed at a table that does not
 exist is meant to fail rather than quietly create one: the loader's job is to put rows
-in a known place, not to invent places. The configuration is a root module in
-[terraform/bigquery/](terraform/bigquery/), with local state.
+in a known place, not to invent places.
+
+The configuration is two root modules, each with its own local state:
+[terraform/bigquery/](terraform/bigquery/) for the warehouse, and
+[terraform/github/](terraform/github/) for this repository. They are apart because they
+authenticate differently, GCP against Application Default Credentials and GitHub
+against a token, so changing a table needs no GitHub token, and a `terraform destroy`
+in one cannot reach the other.
 
 ### Who owns a column
 
@@ -167,6 +173,55 @@ rather than a dataset.
 
 `bigquery.tables.update` is deliberately absent. The pipeline can replace the rows in
 a column. It cannot add, remove or retype one.
+
+### The repository itself
+
+This repository's own settings are declared in [terraform/github/](terraform/github/):
+the description and topics, that merges are squashes and `main` is a straight line,
+and that nothing merges into `main` until both CI jobs have passed. Clicking those into
+the Settings page would work as well, and nobody would ever be able to see that they
+had been set, or why.
+
+The repository is created by hand once and then imported, which is the same split as
+the GCP project and for the same two reasons. Creating a repository needs a token with
+power over the whole account, while managing one needs only Administration on that one
+repository, and a container is the worst thing to lose to a `destroy`. Create a public
+repository in the GitHub UI with no README, no `.gitignore` and no licence, then:
+
+```bash
+export GITHUB_TOKEN=...
+cd terraform/github
+cp terraform.tfvars.example terraform.tfvars
+terraform init
+terraform import github_repository.this olist-ecommerce-warehouse
+terraform plan
+terraform apply -target=github_repository.this
+```
+
+The first `plan` after that import reports changes rather than nothing. A fresh
+repository arrives with wikis and merge commits enabled and this configuration turns
+them off, so that diff is Terraform taking ownership of settings that already existed.
+
+The `-target` is a one-off and not a habit. One resource here describes a branch that
+does not exist yet, the default branch, and the protection rule is staged alongside it
+rather than guessing whether GitHub accepts a first push to a branch it is already
+protecting. So the repository is settled, then the branch is pushed, then the rest
+applies:
+
+```bash
+cd ../..
+git remote add origin "$(terraform -chdir=terraform/github output -raw ssh_clone_url)"
+git push -u origin main
+cd terraform/github
+terraform apply
+```
+
+Use `https_clone_url` in place of `ssh_clone_url` if that is how you authenticate to
+GitHub. That push is also what runs the CI workflow for the first time.
+
+`main` is protected, but `enforce_admins` is false. The rule holds for ordinary work
+and you keep a way through, because a protected branch with one maintainer and no
+bypass is a lock with the key sealed inside.
 
 ## Commands
 
@@ -290,16 +345,24 @@ uv run pytest -q
 And for the configuration:
 
 ```bash
+terraform fmt -check -recursive
+```
+
+Each module validates on its own, once `terraform init` has run in it:
+
+```bash
 cd terraform/bigquery
-terraform fmt -check
+terraform validate
+cd ../github
 terraform validate
 ```
 
 The test suite needs no credentials and makes no network call: the BigQuery client is
 replaced by a fake that reads back the JSON the loader streamed to it. `terraform
-validate` makes no call either. CI runs the first three on Python 3.12 and the last two
-on Terraform 1.6.0, which are the two floors this project declares; development happens
-on newer versions of both, so CI is what keeps the floors honest.
+validate` makes no call either, and neither module needs its token or credentials to be
+checked. CI runs the Python commands on 3.12 and the Terraform ones on 1.6.0, the two
+floors this project declares; development happens on newer versions of both, so CI is
+what keeps the floors honest.
 
 `scripts/profile_raw.py` is the profiler the schemas and the rules were derived from.
 It uses the standard library only, so it runs before anything is installed:
@@ -316,9 +379,12 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
 - **The permission set is reasoned, not observed.** The three permissions in the custom
   role are what a load job into an existing table is documented to need. The first real
   load is what will confirm it, and a missing one will name itself in the error.
-- **Terraform state is a local file.** One person, one laptop: no locking, no shared
-  history. Moving it to a GCS bucket changes one block in
-  `terraform/bigquery/versions.tf`.
+- **Terraform state is a local file**, in both modules. One person, one laptop: no
+  locking, no shared history. Moving the warehouse state to a GCS bucket changes one
+  block in `terraform/bigquery/versions.tf`.
+- **Required status checks name CI jobs by id.** Renaming a job in `ci.yml` without
+  updating `required_status_checks` leaves a pull request waiting for a check that will
+  never report.
 - **A full history is 774 load jobs per dated table.** Loading one day at a time is
   what makes a day idempotent, and the price is one job per day per table.
 - **A daily run reads the whole file.** The source is a static CSV with no index, so
