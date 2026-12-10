@@ -182,25 +182,32 @@ and that nothing merges into `main` until both CI jobs have passed. Clicking tho
 the Settings page would work as well, and nobody would ever be able to see that they
 had been set, or why.
 
-The repository is created by hand once and then imported, which is the same split as
-the GCP project and for the same two reasons. Creating a repository needs a token with
-power over the whole account, while managing one needs only Administration on that one
-repository, and a container is the worst thing to lose to a `destroy`. Create a public
-repository in the GitHub UI with no README, no `.gitignore` and no licence, then:
+Terraform creates the repository as well. Unlike the GCP project, which needs
+permissions a personal account does not have, a repository under your own account is
+made with a token you can issue yourself in a minute.
 
 ```bash
 export GITHUB_TOKEN=...
 cd terraform/github
 cp terraform.tfvars.example terraform.tfvars
 terraform init
-terraform import github_repository.this olist-ecommerce-warehouse
 terraform plan
 terraform apply -target=github_repository.this
 ```
 
-The first `plan` after that import reports changes rather than nothing. A fresh
-repository arrives with wikis and merge commits enabled and this configuration turns
-them off, so that diff is Terraform taking ownership of settings that already existed.
+Creating a repository is an account level action, so the token needs more than
+Administration on a single repository. If a fine-grained token is refused for it, the
+alternatives are a classic token with the `repo` scope, used for this one apply and
+then revoked, or creating an empty public repository in the UI and handing it over:
+
+```bash
+terraform import github_repository.this olist-ecommerce-warehouse
+```
+
+An import is also the path if the repository already exists. The `plan` after one
+reports changes rather than nothing, because a repository arrives with wikis and merge
+commits enabled and this configuration turns them off. That diff is Terraform taking
+ownership of settings that were already there.
 
 The `-target` is a one-off and not a habit. One resource here describes a branch that
 does not exist yet, the default branch, and the protection rule is staged alongside it
