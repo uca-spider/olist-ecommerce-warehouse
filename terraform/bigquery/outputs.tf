@@ -10,9 +10,12 @@ output "dataset_location" {
 
 output "partitioned_tables" {
   description = "Tables BigQuery partitions by day, and the column each one is partitioned on."
+  # A direct traversal rather than one(table.time_partitioning).field. That form hands
+  # the whole block to a function, which counts as reading every attribute in it,
+  # including a deprecated one this configuration never sets.
   value = {
     for name, table in google_bigquery_table.partitioned :
-    name => one(table.time_partitioning).field
+    name => table.time_partitioning[0].field
   }
 }
 
