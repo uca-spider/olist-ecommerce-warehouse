@@ -81,6 +81,17 @@ Only the commands that talk to BigQuery need the first two. `olist validate` and
 `olist load --dry-run` run without them, and `terraform output -raw env_file` prints
 them once the infrastructure exists.
 
+Nothing in the code reads `.env`. The configuration comes from the environment and
+only from there, which is what lets it be handed a plain dictionary in tests instead of
+a file. Put the file into the environment yourself:
+
+```bash
+set -a; source .env; set +a
+```
+
+`set -a` marks everything assigned after it for export, so the variables reach the
+`olist` process rather than staying in the shell. It lasts for that shell only.
+
 ## Infrastructure
 
 Terraform creates the dataset, the eleven tables with their partitioning, and the
