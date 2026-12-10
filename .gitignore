@@ -14,7 +14,10 @@ service-account*.json
 *.tfstate
 *.tfstate.*
 terraform.tfvars
+# Both spellings: `-out=tfplan` produces a file with no extension, which *.tfplan
+# would not match, and a plan file holds the whole planned state.
 *.tfplan
+tfplan
 crash.log
 crash.*.log
 
