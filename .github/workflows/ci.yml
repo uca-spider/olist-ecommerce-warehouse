@@ -1,7 +1,11 @@
 name: ci
 
+# A pull request from a branch in this repository raises both events, so an unfiltered
+# `push` runs every job twice on the same commit. Limiting push to `main` leaves one run
+# per pull request and one per merge, which is what the branch protection rule reads.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
