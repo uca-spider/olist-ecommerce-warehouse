@@ -211,9 +211,18 @@ terraform apply -target=github_repository.this
 ```
 
 Creating a repository is an account level action, so the token needs more than
-Administration on a single repository. If a fine-grained token is refused for it, the
-alternatives are a classic token with the `repo` scope, used for this one apply and
-then revoked, or creating an empty public repository in the UI and handing it over:
+Administration on a single repository. A classic token does it, and the measured scope
+set is `repo` and `read:org`. With `repo` alone everything works until branch
+protection, which GitHub refuses because the `id` field requires `read:org`: that rule
+is read back through GraphQL and the actors in its allowances can be teams. The scope
+buys nothing on a personal repository and is still required. Issue the token for these
+applies, then revoke it.
+
+Without it the rule is created and then cannot be read, so Terraform records it as
+tainted, an object it owns but whose contents it never saw, and the next plan replaces
+it rather than comparing it. Adding the scope and applying once settles that.
+
+Creating an empty public repository in the UI and handing it over is the other way in:
 
 ```bash
 terraform import github_repository.this olist-ecommerce-warehouse
