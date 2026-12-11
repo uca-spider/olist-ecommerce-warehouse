@@ -17,18 +17,30 @@ resource "google_service_account" "pipeline" {
 # drop the tables Terraform owns and recreate them in a different shape. The whole
 # point of Terraform owning the tables is that nothing else can.
 #
-# These three are what a load job into a table that already exists uses. Notice what
-# is missing: bigquery.tables.update, the permission to change a table's schema. The
-# pipeline can replace the rows in a column but cannot add, remove or retype one.
+# This list is empirical, not reasoned, and it grew twice. It began as three
+# permissions, and each time a load was refused BigQuery named what was missing:
+# bigquery.tables.create, which a load job asks for even when the destination table
+# already exists, and then bigquery.tables.update on the partition being written.
+#
+# So the claim here is narrower than the one it started with. The pipeline can change a
+# table's schema. What it cannot do is delete a table, and that is the restriction worth
+# keeping: Terraform owns these eleven tables, and nothing the pipeline does can take
+# one away.
+#
+# roles/bigquery.dataEditor would also work. It carries far more than this, including
+# bigquery.tables.delete and every permission over models and routines. These five are
+# what a load job was observed to use.
 resource "google_project_iam_custom_role" "row_writer" {
   project     = var.project_id
   role_id     = "olistRowWriter"
   title       = "Olist row writer"
-  description = "Read and replace rows in an existing table. Cannot create, delete or reshape a table."
+  description = "Load rows into the tables of one dataset. Cannot delete a table."
 
   permissions = [
+    "bigquery.tables.create",
     "bigquery.tables.get",
     "bigquery.tables.getData",
+    "bigquery.tables.update",
     "bigquery.tables.updateData",
   ]
 }
