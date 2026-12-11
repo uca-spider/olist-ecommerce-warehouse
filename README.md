@@ -172,18 +172,22 @@ in. It works for the principals listed in `impersonators` and for nobody else.
 
 ### What the pipeline is allowed to do
 
-`roles/bigquery.dataEditor` is the obvious role to grant, and it is too wide: it
-carries `bigquery.tables.create` and `bigquery.tables.delete`, so the pipeline would be
-able to drop the tables Terraform owns and recreate them in another shape. That is the
-whole thing Terraform owning them is supposed to prevent.
+The service account holds a custom role of five permissions, granted on the dataset
+alone — `bigquery.tables.create`, `get`, `getData`, `update` and `updateData` — plus
+`roles/bigquery.jobUser` on the project, which a load needs because a BigQuery job is
+created against a project rather than against a dataset.
 
-The service account gets a custom role of three permissions on the dataset alone —
-`bigquery.tables.get`, `getData` and `updateData` — plus `roles/bigquery.jobUser` on
-the project, which a load needs because a BigQuery job is created against a project
-rather than a dataset.
+That list is measured, not reasoned. It started at three and grew twice, each time by
+exactly what BigQuery refused: `bigquery.tables.create`, which a load job asks for even
+when the destination table already exists, because the check happens before the job
+knows whether it will have to create anything, and then `bigquery.tables.update` on the
+partition being written.
 
-`bigquery.tables.update` is deliberately absent. The pipeline can replace the rows in
-a column. It cannot add, remove or retype one.
+What is absent is `bigquery.tables.delete`. The pipeline can write rows and it can
+change a schema, but it cannot drop a table. That is the restriction worth keeping:
+Terraform owns these eleven tables, and a bug in the pipeline must not be able to take
+one away. `roles/bigquery.dataEditor` would also work and carries far more than this,
+including `tables.delete` and every permission over models and routines.
 
 ### The repository itself
 
@@ -391,12 +395,20 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
 
 ## Limitations
 
-- **No real load has happened yet.** The dataset and its tables are declared in
-  Terraform and the configuration validates, but nothing has been applied to a real
-  project, so `--dry-run` is still what exercises the pipeline end to end.
-- **The permission set is reasoned, not observed.** The three permissions in the custom
-  role are what a load job into an existing table is documented to need. The first real
-  load is what will confirm it, and a missing one will name itself in the error.
+- **Only one day has been loaded for real.** 2017-11-24 is in BigQuery, reconciles, and
+  holds the 1,176 orders the profiler counted. The reference tables and the other 633
+  days with orders have not been loaded.
+- **Reconciliation proves a write, not a survival.** It compares what a file held with
+  what BigQuery acknowledged writing, and it cannot tell you the rows are still there.
+  On a sandbox project this was not academic: a load of the 2017-11-24 partition
+  reported `reconciled`, and the table held nothing, because a sandbox forces a 60-day
+  partition expiration measured from the partition date. The audit row still says that
+  load succeeded, and it is right. Whether data persisted is a different question from
+  whether it was written, and nothing here answers it.
+- **A billing-enabled project is required**, not a BigQuery sandbox, for the reason
+  above: every partition in a dataset that ends in 2018 is already past a 60-day
+  expiry. Billing lifts that, and the free tier still covers this project's storage and
+  queries, which come to a few hundred megabytes and well under a terabyte a month.
 - **Terraform state is a local file**, in both modules. One person, one laptop: no
   locking, no shared history. Moving the warehouse state to a GCS bucket changes one
   block in `terraform/bigquery/versions.tf`.
