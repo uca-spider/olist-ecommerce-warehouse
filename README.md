@@ -395,9 +395,10 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
 
 ## Limitations
 
-- **Only one day has been loaded for real.** 2017-11-24 is in BigQuery, reconciles, and
-  holds the 1,176 orders the profiler counted. The reference tables and the other 633
-  days with orders have not been loaded.
+- **One day of orders has been loaded, not the history.** 2017-11-24 is in BigQuery and
+  reconciles, and `bq show` counts the 1,176 orders the profiler counted. The five
+  reference tables are loaded in full, 1,135,721 rows. The other 633 days with orders
+  have not been loaded.
 - **Reconciliation proves a write, not a survival.** It compares what a file held with
   what BigQuery acknowledged writing, and it cannot tell you the rows are still there.
   On a sandbox project this was not academic: a load of the 2017-11-24 partition
