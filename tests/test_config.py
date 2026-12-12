@@ -62,6 +62,22 @@ def test_a_blank_value_counts_as_missing():
     assert "BQ_LOCATION" not in str(error.value)
 
 
+def test_the_pipeline_account_is_read_from_the_environment():
+    account = "olist-ingestion@my-project.iam.gserviceaccount.com"
+    config = Config.from_env({**CLOUD, "PIPELINE_SERVICE_ACCOUNT": account})
+
+    assert config.pipeline_service_account == account
+
+
+def test_require_bigquery_does_not_demand_a_pipeline_account():
+    # Credentials created with --impersonate-service-account already name an account,
+    # so a run without this variable is configured differently, not configured wrongly.
+    config = Config.from_env(CLOUD)
+
+    config.require_bigquery()
+    assert config.pipeline_service_account == ""
+
+
 def test_table_ref_is_fully_qualified_when_a_project_is_configured():
     assert Config.from_env(CLOUD).table_ref("orders") == "my-project.olist_raw.orders"
 

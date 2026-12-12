@@ -9,7 +9,14 @@ No test here reaches the network: the client is handed in, and it is a fake.
 
 import pytest
 
-from olist_pipeline.cli import EXIT_CANNOT_RUN, EXIT_DID_NOT_RECONCILE, EXIT_OK, main
+from olist_pipeline.cli import (
+    EXIT_CANNOT_RUN,
+    EXIT_DID_NOT_RECONCILE,
+    EXIT_OK,
+    credentials_for,
+    main,
+)
+from olist_pipeline.config import Config
 
 from fakes import FakeClient
 from samples import item, order, payment, review, write_every_table, write_table
@@ -410,3 +417,39 @@ def test_a_real_load_without_a_project_says_which_variable_is_missing(data_dir, 
 
     assert code == EXIT_CANNOT_RUN
     assert "GCP_PROJECT_ID" in capsys.readouterr().err
+
+
+# --- which account a real run would use -------------------------------------------
+#
+# The client is never built here, only the credentials handed to it. google.auth is
+# imported so it can be replaced: these tests mint no token and reach no network.
+
+
+def test_no_configured_account_leaves_the_client_to_resolve_credentials():
+    # None is not a weaker credential. It is the client resolving ADC itself.
+    assert credentials_for(Config.from_env(ENVIRON)) is None
+
+
+def test_a_blank_account_counts_as_unset():
+    assert credentials_for(Config.from_env({**ENVIRON, "PIPELINE_SERVICE_ACCOUNT": "  "})) is None
+
+
+def test_the_configured_account_is_the_one_impersonated(monkeypatch):
+    import google.auth
+    from google.auth import impersonated_credentials
+
+    account = "olist-ingestion@my-project.iam.gserviceaccount.com"
+    captured = {}
+
+    def record(**kwargs):
+        captured.update(kwargs)
+        return "impersonated"
+
+    monkeypatch.setattr(google.auth, "default", lambda: ("the-developer", "my-project"))
+    monkeypatch.setattr(impersonated_credentials, "Credentials", record)
+
+    result = credentials_for(Config.from_env({**ENVIRON, "PIPELINE_SERVICE_ACCOUNT": account}))
+
+    assert result == "impersonated"
+    assert captured["source_credentials"] == "the-developer"
+    assert captured["target_principal"] == account

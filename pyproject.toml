@@ -5,6 +5,10 @@ description = "Ingestion pipeline loading the Olist e-commerce CSVs into BigQuer
 requires-python = ">=3.12"
 dependencies = [
     "google-cloud-bigquery>=3.25",
+    # Already installed as a dependency of the client above. Declared because cli.py
+    # imports it directly to build impersonated credentials, and a package this code
+    # imports is a dependency of this project whoever else happens to pull it in.
+    "google-auth>=2.30",
 ]
 
 [project.scripts]

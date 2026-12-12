@@ -30,6 +30,13 @@ class Config:
     raw_dataset: str
     data_dir: Path
 
+    #: The account a real run impersonates. Optional, and left out of
+    #: `require_bigquery` on purpose: an ADC file written with
+    #: --impersonate-service-account already names an account, and a run that uses one
+    #: is not misconfigured. Setting this moves that choice out of a file nobody can
+    #: see and into the environment, where it is read back with the rest.
+    pipeline_service_account: str = ""
+
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Config:
         source = os.environ if environ is None else environ
@@ -38,6 +45,7 @@ class Config:
             location=_read(source, "BQ_LOCATION"),
             raw_dataset=_read(source, "RAW_DATASET") or DEFAULT_RAW_DATASET,
             data_dir=Path(_read(source, "DATA_DIR") or DEFAULT_DATA_DIR),
+            pipeline_service_account=_read(source, "PIPELINE_SERVICE_ACCOUNT"),
         )
 
     def require_bigquery(self) -> None:
