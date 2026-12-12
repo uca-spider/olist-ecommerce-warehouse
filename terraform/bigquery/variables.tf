@@ -71,3 +71,46 @@ variable "raw_dataset" {
     error_message = "A dataset id holds only letters, digits and underscores, and is at most 1024 characters."
   }
 }
+
+variable "staging_dataset" {
+  description = "The dataset dbt builds its staging models in. Must match the schema in dbt's profile."
+  type        = string
+  default     = "olist_staging"
+
+  validation {
+    condition = (
+      length(regexall("^[a-zA-Z0-9_]+$", var.staging_dataset)) > 0
+      && length(var.staging_dataset) <= 1024
+    )
+    error_message = "A dataset id holds only letters, digits and underscores, and is at most 1024 characters."
+  }
+}
+
+variable "marts_dataset" {
+  description = "The dataset dbt builds its marts in. Must match the schema in dbt's profile."
+  type        = string
+  default     = "olist_marts"
+
+  validation {
+    condition = (
+      length(regexall("^[a-zA-Z0-9_]+$", var.marts_dataset)) > 0
+      && length(var.marts_dataset) <= 1024
+    )
+    error_message = "A dataset id holds only letters, digits and underscores, and is at most 1024 characters."
+  }
+}
+
+variable "transform_service_account" {
+  description = "The account id dbt runs as, without the project suffix."
+  type        = string
+  default     = "olist-transform"
+
+  validation {
+    condition = (
+      length(regexall("^[a-z][a-z0-9-]*[a-z0-9]$", var.transform_service_account)) > 0
+      && length(var.transform_service_account) >= 6
+      && length(var.transform_service_account) <= 30
+    )
+    error_message = "A service account id is 6 to 30 characters of lower case letters, digits and hyphens, and starts with a letter."
+  }
+}

@@ -39,9 +39,14 @@ history of their own portfolio project.
 Phase 1 is finished: repository scaffold, ingestion CLI, validation and quarantine,
 reconciliation and audit, tests, CI.
 
-Phase 2 is the current phase: Terraform for the BigQuery dataset, the tables and their
-partitioning, and the service account the pipeline runs as. Not in this phase: dbt,
-Spark, orchestration, dashboards, GCS staging. Do not add placeholder folders for them.
+Phase 2 is finished: Terraform for the BigQuery dataset, the eleven tables and their
+partitioning, the service account the pipeline runs as, and the GitHub repository with
+its branch protection.
+
+Phase 3 is the current phase: dbt on top of `olist_raw`. Terraform gains two datasets,
+`olist_staging` and `olist_marts`, and a second service account, `olist-transform`,
+which reads `olist_raw` and writes the other two. Not in this phase: Spark,
+orchestration, dashboards, GCS staging. Do not add placeholder folders for them.
 
 The module layout is fixed:
 
@@ -49,7 +54,9 @@ The module layout is fixed:
 src/olist_pipeline/  config.py  schemas.py  validate.py  split.py  load.py  audit.py  cli.py
 ```
 
-Do not invent modules outside that list without asking first.
+Do not invent modules outside that list without asking first. The dbt project lives in
+`dbt/`, is not a Python package, and nothing under `src/olist_pipeline/` imports or
+invokes it. The pipeline loads rows; dbt reads what was loaded. Neither calls the other.
 
 Terraform is two root modules with their own state: `terraform/bigquery/` for the
 warehouse and `terraform/github/` for the repository itself. They are separate because
@@ -63,6 +70,12 @@ Terraform owns the dataset, the eleven tables, the partitioning and the IAM. The
 pipeline owns rows and the audit trail, and must never create or alter a structure:
 no `create_table`, no `ensure_dataset`, no schema update at run time. A load that
 addresses a table which does not exist is supposed to fail.
+
+dbt owns the models inside `olist_staging` and `olist_marts`, and only those. Creating
+a table or a view is dbt's work and is not a violation of the line above; creating the
+dataset those models land in is not. dbt does not create a dataset, does not grant a
+permission, and never writes to `olist_raw`. A `dbt run` against a dataset Terraform
+has not created is supposed to fail, for the same reason a load into a missing table is.
 
 `terraform/bigquery/schemas/*.json` and `terraform/bigquery/tables.json` are written by
 `scripts/export_schemas.py` from `schemas.py`, and are committed. Never edit one by

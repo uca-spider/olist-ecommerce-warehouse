@@ -24,9 +24,24 @@ output "unpartitioned_tables" {
   value       = sort(keys(google_bigquery_table.unpartitioned))
 }
 
+output "staging_dataset_id" {
+  description = "The dataset dbt builds its staging models in."
+  value       = google_bigquery_dataset.staging.dataset_id
+}
+
+output "marts_dataset_id" {
+  description = "The dataset dbt builds its marts in."
+  value       = google_bigquery_dataset.marts.dataset_id
+}
+
 output "pipeline_service_account" {
   description = "The account olist load should run as."
   value       = google_service_account.pipeline.email
+}
+
+output "transform_service_account" {
+  description = "The account dbt should run as. dbt-bigquery impersonates it through impersonate_service_account in its profile, which is the arrangement the pipeline already uses, so Application Default Credentials stay an ordinary user login."
+  value       = google_service_account.transform.email
 }
 
 # Printed rather than documented, so the command carries the real account id and
