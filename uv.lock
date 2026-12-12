@@ -515,6 +515,7 @@ name = "olist-pipeline"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "google-auth" },
     { name = "google-cloud-bigquery" },
 ]
 
@@ -525,7 +526,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "google-cloud-bigquery", specifier = ">=3.25" }]
+requires-dist = [
+    { name = "google-auth", specifier = ">=2.30" },
+    { name = "google-cloud-bigquery", specifier = ">=3.25" },
+]
 
 [package.metadata.requires-dev]
 dev = [

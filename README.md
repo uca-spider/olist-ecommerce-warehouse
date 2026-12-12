@@ -76,6 +76,7 @@ Then fill in `.env`:
 | `BQ_LOCATION` | the dataset's location, for example `southamerica-east1` |
 | `RAW_DATASET` | the dataset to load into, `olist_raw` by default |
 | `DATA_DIR` | where the CSV files are, `data/raw` by default |
+| `PIPELINE_SERVICE_ACCOUNT` | the account a real load impersonates. Optional, see [Credentials](#credentials) |
 
 Only the commands that talk to BigQuery need the first two. `olist validate` and
 `olist load --dry-run` run without them, and `terraform output -raw env_file` prints
@@ -164,11 +165,24 @@ Application Default Credentials and impersonates its service account, which mint
 token that expires.
 
 ```bash
-terraform output -raw impersonation_login
+gcloud auth application-default login
 ```
 
-That prints the `gcloud auth application-default login` command with the account filled
-in. It works for the principals listed in `impersonators` and for nobody else.
+The account to impersonate is named by `PIPELINE_SERVICE_ACCOUNT`, which the `env_file`
+output fills in, and the pipeline impersonates it itself. The exchange works for the
+principals listed in `impersonators` and for nobody else.
+
+Naming it there rather than inside the credentials is the point. The alternative is
+`terraform output -raw impersonation_login`, which prints a login carrying
+`--impersonate-service-account`, and that writes the identity into the ADC file. It
+works, and it is what `bq` and other tools reading ADC directly need. What it also does
+is put the identity somewhere no prompt reveals: this project once ran a load against
+the wrong one, and the load succeeded, reconciled and reported nothing unusual, because
+loading as the wrong valid identity is not an error. A variable can be echoed before the
+run. A JSON file in `~/.config` has to be remembered.
+
+Leaving `PIPELINE_SERVICE_ACCOUNT` empty is still correct if that is how the credentials
+were created; the pipeline then uses them as they are.
 
 ### What the pipeline is allowed to do
 

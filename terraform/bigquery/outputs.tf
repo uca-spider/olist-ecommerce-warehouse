@@ -30,9 +30,12 @@ output "pipeline_service_account" {
 }
 
 # Printed rather than documented, so the command carries the real account id and
-# cannot drift from it.
+# cannot drift from it. This is the other way to impersonate: it writes the account
+# into the ADC file instead of reading it from PIPELINE_SERVICE_ACCOUNT, which leaves
+# the identity somewhere no shell prompt reveals. Kept because it is what works when
+# the account must be impersonated by something that is not this pipeline, bq included.
 output "impersonation_login" {
-  description = "Run once to authenticate as the pipeline account. Requires being listed in var.impersonators."
+  description = "Authenticate as the pipeline account for tools that read ADC directly. Requires being listed in var.impersonators."
   value = join(" ", [
     "gcloud auth application-default login",
     "--impersonate-service-account=${google_service_account.pipeline.email}",
@@ -48,5 +51,6 @@ output "env_file" {
     GCP_PROJECT_ID=${var.project_id}
     BQ_LOCATION=${google_bigquery_dataset.raw.location}
     RAW_DATASET=${google_bigquery_dataset.raw.dataset_id}
+    PIPELINE_SERVICE_ACCOUNT=${google_service_account.pipeline.email}
   EOT
 }

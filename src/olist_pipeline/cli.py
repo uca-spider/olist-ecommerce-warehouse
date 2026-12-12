@@ -134,7 +134,38 @@ def bigquery_client(config: Config) -> Any:
     """The real client, built only for a run that is going to send something."""
     from google.cloud import bigquery
 
-    return bigquery.Client(project=config.project_id, location=config.location)
+    return bigquery.Client(
+        project=config.project_id,
+        location=config.location,
+        credentials=credentials_for(config),
+    )
+
+
+def credentials_for(config: Config) -> Any:
+    """Credentials that impersonate the pipeline account, or None to use ADC as it is.
+
+    Returning None is not a fallback to something weaker: the client then resolves
+    Application Default Credentials itself, which is what this did before.
+
+    Naming the account here is worth the few lines because the alternative is an ADC
+    file written with --impersonate-service-account, and which identity that file
+    carries cannot be seen from a shell prompt. A run against the wrong one does not
+    fail; it loads, reconciles and reports success, as the wrong account. Read from
+    the environment, the identity is a variable that can be echoed, next to the
+    project and the dataset it belongs with.
+    """
+    if not config.pipeline_service_account:
+        return None
+
+    import google.auth
+    from google.auth import impersonated_credentials
+
+    source, _ = google.auth.default()
+    return impersonated_credentials.Credentials(
+        source_credentials=source,
+        target_principal=config.pipeline_service_account,
+        target_scopes=["https://www.googleapis.com/auth/cloud-platform"],
+    )
 
 
 # --- validate ---------------------------------------------------------------------
