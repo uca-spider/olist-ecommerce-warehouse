@@ -24,9 +24,11 @@ resource "github_branch_protection" "main" {
   enforce_admins = false
 
   # A force push would rewrite published history. A deletion would remove the branch
-  # everything else points at. Be clear about what these do given the line above: as an
-  # admin you can still bypass both. What they remove is the possibility of doing
-  # either by accident, or by a script, or without noticing you used admin power.
+  # everything else points at. These two are not covered by the line above: they apply
+  # to everyone with push access, the repository owner included. Measured by being
+  # refused: `git push --force-with-lease` to main answers GH006, "Cannot force-push to
+  # this branch", with admin rights on the account that owns it. So enforce_admins
+  # governs the rules a reviewer would check, and these two govern the branch itself.
   allows_force_pushes = false
   allows_deletions    = false
 }
