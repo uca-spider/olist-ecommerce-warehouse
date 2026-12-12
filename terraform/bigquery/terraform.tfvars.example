@@ -4,14 +4,15 @@
 # The project must already exist and have billing enabled.
 project_id = ""
 
-# Where the dataset lives. Fixed at creation: changing it later means deleting
-# the dataset and loading everything again.
+# Where the datasets live. All three take this one value, because a query cannot join
+# across locations. Fixed at creation: changing it later means deleting them and
+# loading everything again.
 bq_location = ""
 
-# Who may run the pipeline as its service account, without a key existing. Use your
-# own account here, written with the user: prefix. Leave the list empty and the
-# account can still be created, but nothing on a laptop can act as it.
+# Who may run the pipeline and dbt as their service accounts, without a key existing.
+# Use your own account here, written with the user: prefix. Leave the list empty and
+# the accounts can still be created, but nothing on a laptop can act as them.
 impersonators = []
 
-# raw_dataset defaults to olist_raw, and pipeline_service_account to olist-ingestion.
-# Set either only to override it.
+# The datasets default to olist_raw, olist_staging and olist_marts, and the accounts to
+# olist-ingestion and olist-transform. Set any of them only to override it.
