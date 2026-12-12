@@ -268,6 +268,15 @@ GitHub. That push is also what runs the CI workflow for the first time.
 and you keep a way through, because a protected branch with one maintainer and no
 bypass is a lock with the key sealed inside.
 
+That escape hatch is narrower than it sounds, and the narrowness was measured rather
+than read. `enforce_admins` governs the rules a reviewer would recognise: required
+status checks, linear history, required reviews. It does not govern `allows_force_pushes`
+or `allows_deletions`, which apply to everyone with push access and to the owner of the
+account as well. A `git push --force-with-lease` to `main`, to correct nothing more than
+a commit message, is answered with `GH006: Cannot force-push to this branch`. Published
+history on `main` is not rewritable here by anyone, which is worth knowing before you
+reach for an amend rather than after.
+
 ## Commands
 
 ```bash
