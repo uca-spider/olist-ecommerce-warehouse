@@ -314,8 +314,12 @@ Reference tables have no date to narrow them by and are replaced whole, also wit
 `WRITE_TRUNCATE` and also in a single job.
 
 Rows are streamed into a temporary newline-delimited JSON file and handed to a load
-job, never inserted row by row. That keeps memory bounded, which matters for the
-1,000,163-row geolocation file.
+job, never inserted row by row, so peak memory is a constant rather than a function of
+the file. Measured with `/usr/bin/time -v`, the five reference tables, 1,135,721 rows,
+peaked at 245 MB, and one day of the four dated tables, 4,931 rows, peaked at 277 MB.
+The load 230 times smaller used more, which is the point: nothing in those figures
+tracks the row count. What they do track is the cost of starting Python with the
+BigQuery client in it, which is paid before the first row is read.
 
 ## What is validated
 
