@@ -472,13 +472,28 @@ configured name literally.
 ### Staging
 
 Nine views, one per source table, and they are thin on purpose. `validate.py` settled
-the types and Terraform declared the modes, so there is nothing left to cast and nothing
-to coalesce. What these models do instead is name every column they pass on rather than
-`select *`, so a raw table that gains a column does not silently change the shape of
-everything downstream.
+the types and Terraform declared the modes, so there is nothing to coalesce and only one
+kind of cast left to make. What these models do instead is name every column they pass
+on rather than `select *`, so a raw table that gains a column does not silently change
+the shape of everything downstream.
 
-Three of them do more than project, and each change is one the profiling evidence asked
-for:
+The cast is `TIMESTAMP` to `DATETIME`, on all seven timestamp columns the layer touches.
+A `TIMESTAMP` is a moment in UTC, and the profiling found that the source carries no
+timezone at all, so the raw tables name a zone the files never claimed. They are right
+to: loading the values unchanged is what keeps a partition's date identical to BigQuery's
+own `DATE()` of the column it came from. A `DATETIME` is a civil time with no zone, which
+is what the files actually hold, so staging carries their silence forward rather than
+replacing it with a guess about Brazil. No value and no date changes, and that was
+measured rather than assumed: across the 99,441 orders, `DATE()` returns the same day
+before and after the cast, and a round trip back through `TIMESTAMP()` returns every
+original value. What changes is
+that none can be made to change by accident: `DATE()` over a `DATETIME` takes no
+timezone argument, so `DATE(ts, 'America/Sao_Paulo')` — which reads like a correction,
+and would push every order placed in the small hours into the day before — is no longer
+expressible over these columns.
+
+Three of them do more than project and cast, and each change is one the profiling
+evidence asked for:
 
 - `stg_orders` adds `order_purchase_date`, `date()` of the purchase timestamp. The three
   child tables are partitioned on that date and carry it as a column; orders carries
@@ -682,9 +697,12 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
   reads a whole file and so sees every duplicate; a single-day load sees only that day.
 - **The orders file is read twice** on a dated run: once for the index of purchase
   dates its child tables need, and once to load orders itself.
-- **Timestamps are loaded as written** and therefore read as UTC. This keeps the date
-  used for partitioning identical to BigQuery's own `DATE()` of the same column.
-  Interpreting them as Brazilian local time is a modelling decision for the next phase.
+- **Timestamps are loaded as written** and therefore read as UTC in `olist_raw`. This
+  keeps the date used for partitioning identical to BigQuery's own `DATE()` of the same
+  column. The staging layer casts them to `DATETIME`, because the source carries no
+  timezone and so a type that names one claims more than the files say. No date changes
+  under the cast; what changes is that no date can be made to change, since `DATE()`
+  over a `DATETIME` takes no timezone argument.
 - **Geolocation is loaded exactly as it arrives**, including 261,831 duplicate rows and
   42 coordinates outside Brazil. Cleaning it belongs in the modelling layer.
 - **The audit tables are not partitioned.** They are small and are read whole.
@@ -699,5 +717,4 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
   mart whose own test fails still exists in BigQuery, holding the rows that failed it.
 - **The dataset is fixed and historical.** The daily loading here simulates a daily
   feed over data that has already stopped arriving.
-- Not here yet: dbt, orchestration, Spark, a dashboard, or staging through Cloud
-  Storage.
+- Not here yet: orchestration, Spark, a dashboard, or staging through Cloud Storage.
