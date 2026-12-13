@@ -1,0 +1,95 @@
+# Everything here restates something docs/data_profile.md counted, except the two
+# relationship tests on fct_order_items.product_id and .seller_id, which this project
+# had never asked before. They are noted where they appear, with what they answered.
+
+version: 2
+
+models:
+  - name: dim_customers
+    description: >
+      One row per customer_id, which is one person on one order. customer_unique_id is
+      an attribute, not the grain: 99,441 rows hold 96,096 distinct values of it.
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+
+  - name: dim_sellers
+    columns:
+      - name: seller_id
+        data_tests:
+          - unique
+
+  - name: dim_products
+    description: >
+      One row per product. product_category falls back to the Portuguese name for the 2
+      categories with no translation, and stays null for the 610 products with no
+      category at all.
+    columns:
+      - name: product_id
+        data_tests:
+          - unique
+
+  - name: fct_orders
+    description: >
+      One row per order, with items, payments and reviews aggregated onto it. Each child
+      was summarised to order grain before joining, because all three have more than one
+      row per order.
+    columns:
+      - name: order_id
+        description: The grain. A duplicate here would mean a child join fanned out.
+        data_tests:
+          - unique
+
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+
+      - name: days_late
+        description: >
+          Days between the delivery and the date promised. Positive means late: 7,827 of
+          the 96,476 orders with both dates. Null for an order not delivered, and for
+          the 8 delivered orders carrying no delivery timestamp.
+
+      - name: items_price
+        description: >
+          Null rather than zero for the 775 orders with no item rows. A zero would read
+          as a free order.
+
+  - name: fct_order_items
+    description: >
+      One row per item within an order, 112,650 of them. Grain tested in
+      dbt/tests/fct_order_items_grain.sql.
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+
+      - name: product_id
+        description: >
+          The profile counted that every item's order exists, because the loader needs
+          the parent's date to pick a partition, but it never counted whether every
+          item's product does. This test asked it for the first time and found no
+          violations across all 112,650 items. That is one measurement, not a
+          constraint: nothing in BigQuery enforces it, which is why the test stays.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+
+      - name: seller_id
+        description: >
+          Asked for the first time alongside product_id, and also with no violations
+          across all 112,650 items.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id

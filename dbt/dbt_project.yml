@@ -22,7 +22,25 @@ models:
       +materialized: view
       +schema: "{{ env_var('STAGING_DATASET') }}"
 
-# There is no marts: block yet, and no models/marts directory, because there is no mart
-# yet. dbt warns about a configuration path matching no resource, and a directory git
-# cannot even track would be a promise rather than a structure. Both arrive with the
-# first mart, as +materialized: table and +schema from MARTS_DATASET.
+    marts:
+      # Tables, not views. These join and aggregate, and they are read far more often
+      # than they are built, so paying for the work once is the point.
+      #
+      # Not partitioned, and that is a decision rather than an omission. The raw tables
+      # are partitioned by day because the loader writes one day at a time and needs a
+      # partition to replace. Nothing here is written that way: every model is rebuilt
+      # whole, so there is no partition to replace and no idempotency to buy.
+      #
+      # The cost argument is weaker than it looks, which is why it was measured.
+      # Measured: fct_orders 24.16 MB, fct_order_items 23.52 MB, dim_customers 8.66 MB,
+      # dim_products 3.80 MB, dim_sellers 0.17 MB. BigQuery bills a minimum of 10 MB per
+      # table a query touches, so for the three dimensions pruning cannot help at all.
+      # For the two facts it can, and the ceiling on the saving is the 24 MB a full scan
+      # costs minus that floor, which is a hundredth of a cent. Partitioning would also
+      # only help a query that filters on the partition column, and a dashboard counting
+      # orders by state does not.
+      #
+      # So the decision rests on the size, not on the floor. If a fact here ever reaches
+      # the gigabytes, this is the line that gains +partition_by.
+      +materialized: table
+      +schema: "{{ env_var('MARTS_DATASET') }}"
