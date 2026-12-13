@@ -1,10 +1,23 @@
 # Tests on the models, as opposed to _sources.yml which tests what arrived. A test here
-# asserts something about what this layer promises; a test there asserts something about
-# the file it came from.
+# asserts what this layer promises; a test there asserts something about the file it
+# came from.
 #
-# not_null is absent for the same reason it is absent there. order_id and
-# order_purchase_timestamp are REQUIRED in the raw table, and a date() of a non-null
-# timestamp is non-null, so no row that could fail such a test can reach this view.
+# Some of these repeat a source test. stg_customers is a projection of raw.customers, so
+# a unique test on customer_id in both places checks the same fact twice. That is
+# deliberate, and it is a different thing from the not_null case below: a source test is
+# another test, not an enforced constraint, and the two layers are worth being able to
+# check independently. `dbt test --select source:*` answers "did the files arrive
+# intact" without building anything; the model tests answer "does what the marts read
+# hold the grain it claims". The day a staging model stops being a plain projection,
+# only one of those two will notice.
+#
+# not_null is absent throughout. Each key column is REQUIRED in the table Terraform
+# created, so BigQuery refuses a null before dbt could see one, and
+# tests/test_schema_export.py fails if a mode ever changes. That test would restate a
+# guarantee that already exists rather than check anything.
+#
+# The three composite grains are tested in dbt/tests/ instead of here, because a column
+# level `unique` cannot express a pair.
 
 version: 2
 
@@ -42,3 +55,104 @@ models:
         description: >
           date(order_purchase_timestamp), the column the three child tables are
           partitioned on.
+
+  - name: stg_order_items
+    description: >
+      One row per item within an order. Grain tested in
+      dbt/tests/stg_order_items_grain.sql.
+    columns:
+      - name: order_id
+        description: >
+          Every item belongs to an order that exists. validate.py enforces this at load
+          time, because it needs the parent's purchase date to choose a partition, and
+          the profile counted 0 violations. This test says the same thing one layer up,
+          where a future model that builds rather than projects could break it.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+
+      - name: shipping_limit_date
+        description: >
+          Reaches 2020-04-09, eighteen months past the last order. No rule may assume it
+          falls inside the order window.
+
+  - name: stg_order_payments
+    description: >
+      One row per payment instrument used on an order. Grain tested in
+      dbt/tests/stg_order_payments_grain.sql.
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+
+      - name: payment_type
+        description: >
+          Five values, counted across all 103,886 payments: boleto, credit_card,
+          debit_card, not_defined and voucher. not_defined is in the data, so it is an
+          accepted value here rather than an anomaly.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - boleto
+                  - credit_card
+                  - debit_card
+                  - not_defined
+                  - voucher
+
+  - name: stg_order_reviews
+    description: >
+      One row per review, with the comment title and message trimmed. Grain tested in
+      dbt/tests/stg_order_reviews_grain.sql.
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+
+  - name: stg_customers
+    description: >
+      One row per customer_id, which is one person on one order rather than a person:
+      99,441 rows hold 96,096 distinct customer_unique_id values.
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+
+  - name: stg_sellers
+    columns:
+      - name: seller_id
+        data_tests:
+          - unique
+
+  - name: stg_products
+    description: >
+      One row per product. 610 rows have no category and no name or description length;
+      a separate 2 rows have no weight or dimensions.
+    columns:
+      - name: product_id
+        data_tests:
+          - unique
+
+  - name: stg_product_category_name_translation
+    description: >
+      71 categories and their English names. products holds 2 categories absent from
+      here, so a join to it must be a left join.
+    columns:
+      - name: product_category_name
+        data_tests:
+          - unique
+
+  - name: stg_geolocation
+    description: >
+      Distinct coordinate observations, 738,332 of the raw table's 1,000,163 rows. It
+      has no key and nothing to test for uniqueness: 19,015 zip prefixes are spread
+      across those rows, and collapsing them to one row each is a decision for a model
+      that says which coordinate it picked.
