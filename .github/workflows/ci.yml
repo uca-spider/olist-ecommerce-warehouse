@@ -37,6 +37,51 @@ jobs:
       - name: Test
         run: uv run pytest -q
 
+  dbt:
+    runs-on: ubuntu-latest
+
+    # dbt_project.yml and profiles.yml read every one of these through env_var(), which
+    # raises when a variable is unset, so parsing the project at all requires them to
+    # exist. They are deliberately not real. `dbt parse` reads the project and compiles
+    # nothing against BigQuery, so no credential is configured here and none is needed;
+    # the service account below is a syntactically valid address belonging to nobody.
+    #
+    # The dataset names are the real ones because a model's dataset is part of what is
+    # being checked: a typo in dbt_project.yml's +schema would still parse, and naming
+    # them here at least keeps this file honest about where models land.
+    env:
+      GCP_PROJECT_ID: olist-ci-no-such-project
+      BQ_LOCATION: asia-southeast2
+      RAW_DATASET: olist_raw
+      STAGING_DATASET: olist_staging
+      MARTS_DATASET: olist_marts
+      TRANSFORM_SERVICE_ACCOUNT: nobody@olist-ci-no-such-project.iam.gserviceaccount.com
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv and Python 3.12
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      # The dbt group is not installed by the job above, which keeps the test suite's
+      # environment free of dbt and its dependency tree. Here it is the point.
+      - name: Install dependencies from the lock file
+        run: uv sync --locked --group dbt
+
+      # What this catches is the class of mistake this project has already made three
+      # times by hand: a version string dbt refuses, a test argument in a shape it has
+      # deprecated, and a duplicated key in dbt_project.yml. All three are refused at
+      # parse time, and all three used to be caught only by someone running dbt locally.
+      #
+      # --no-partial-parse because dbt reuses a cached manifest when it can, and a
+      # cached parse is not a parse. There is no cache in a fresh runner, so this is
+      # saying what is meant rather than relying on the runner being fresh.
+      - name: Parse the dbt project
+        run: uv run dbt parse --project-dir dbt --profiles-dir dbt --no-partial-parse
+
   terraform:
     runs-on: ubuntu-latest
     steps:
