@@ -30,3 +30,10 @@ dist/
 build/
 .pytest_cache/
 .ruff_cache/
+
+# dbt. target/ holds compiled SQL and run artifacts, rebuilt by every invocation.
+# dbt_packages/ is vendored package code. logs/ holds dbt.log, which records the SQL
+# of every query it ran, and query text is data.
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
