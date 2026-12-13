@@ -43,10 +43,14 @@ Phase 2 is finished: Terraform for the BigQuery dataset, the eleven tables and t
 partitioning, the service account the pipeline runs as, and the GitHub repository with
 its branch protection.
 
-Phase 3 is the current phase: dbt on top of `olist_raw`. Terraform gains two datasets,
-`olist_staging` and `olist_marts`, and a second service account, `olist-transform`,
-which reads `olist_raw` and writes the other two. Not in this phase: Spark,
-orchestration, dashboards, GCS staging. Do not add placeholder folders for them.
+Phase 3 is finished: two more datasets, `olist_staging` and `olist_marts`, a second
+service account `olist-transform` which reads `olist_raw` and writes the other two, and
+a dbt project of nine staging views and five marts models with twenty-seven tests over
+them. The full history is loaded, 415,201 order rows across 774 daily partitions.
+
+There is no current phase. Spark, orchestration, dashboards and GCS staging are all
+still out of scope, and stay out until a phase here names one. Do not add placeholder
+folders for them, and do not start on one because it looks like the obvious next step.
 
 The module layout is fixed:
 
