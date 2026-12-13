@@ -1,14 +1,18 @@
-# Olist e-commerce warehouse: ingestion
+# Olist e-commerce warehouse
 
 A Python CLI that loads the nine Olist Brazilian e-commerce CSV files into a BigQuery
-dataset, one day at a time. Every row is validated before it is loaded, every refused
-row is kept with the reason it was refused, and every run is reconciled: the rows a
-file held must equal the rows BigQuery wrote, plus the rows that were refused, plus the
-rows belonging to a day the run did not cover.
+dataset, one day at a time, and a dbt project that models what was loaded into a star
+schema. Every row is validated before it is loaded, every refused row is kept with the
+reason it was refused, and every run is reconciled: the rows a file held must equal the
+rows BigQuery wrote, plus the rows that were refused, plus the rows belonging to a day
+the run did not cover.
 
-Two phases are here: the ingestion layer, and the Terraform that creates the dataset,
-the tables and the identity the pipeline runs as. A dbt star schema and a dashboard
-come later.
+Three layers are here: the ingestion CLI, the Terraform that creates the datasets, the
+tables and the two identities that write them, and the dbt models that turn eleven raw
+tables into five. A dashboard comes later.
+
+The whole history is loaded. 415,201 order rows across 774 daily partitions, 1,135,721
+rows in the five reference tables, and 14 dbt models with 27 tests over them.
 
 The dataset is from Brazil, covers a fixed historical period from 2016-09-04 to
 2018-10-17, and holds 1,550,922 rows across nine files. It is small. This project
@@ -18,10 +22,19 @@ therefore demonstrates modelling and pipeline design rather than scale.
 
 ```
 data/raw CSV  ->  Python ingestion CLI  ->  validate / quarantine  ->  BigQuery dataset `olist_raw`
+                                                  |                              |
+                                                  |                              v
+                                                  |                     dbt  ->  `olist_staging`  (9 views)
+                                                  |                              |
+                                                  |                              v
+                                                  |                     dbt  ->  `olist_marts`    (2 facts, 3 dimensions)
                                                   |
                                                   +-> BigQuery table `quarantine` (rejected rows with reason)
                                                   +-> BigQuery table `load_audit` (per-table, per-run counts)
 ```
+
+The two halves do not call each other. The CLI loads rows and knows nothing about dbt;
+dbt reads what was loaded and cannot write to it. The arrow between them is BigQuery.
 
 ## The tables
 
@@ -73,6 +86,14 @@ Python 3.12 or newer, with [uv](https://docs.astral.sh/uv/) for dependencies.
 ```bash
 uv sync
 cp .env.example .env
+```
+
+`uv sync` installs the pipeline and the test tools. dbt is a separate dependency group,
+because nothing in `src/olist_pipeline/` imports it and installing the pipeline should
+not drag dbt's dependency tree along:
+
+```bash
+uv sync --group dbt
 ```
 
 Then fill in `.env`:
@@ -406,12 +427,195 @@ One row per table per run is written to `load_audit`, including for a run that f
 to reconcile. A failure that leaves no trace is worse than one that fails loudly. A run
 that does not reconcile exits 1.
 
+## Modelling with dbt
+
+Fourteen models in two datasets, with twenty-seven tests over them. The dbt project
+lives in `dbt/`, is not a Python package, and nothing in `src/olist_pipeline/` imports
+or invokes it. The pipeline loads rows; dbt reads what was loaded.
+
+| Dataset | Models | Materialisation |
+| --- | --- | --- |
+| `olist_staging` | `stg_orders`, `stg_order_items`, `stg_order_payments`, `stg_order_reviews`, `stg_customers`, `stg_sellers`, `stg_products`, `stg_geolocation`, `stg_product_category_name_translation` | views |
+| `olist_marts` | `fct_orders`, `fct_order_items`, `dim_customers`, `dim_products`, `dim_sellers` | tables |
+
+### The second identity
+
+Terraform creates both datasets. dbt creates neither, and is not permitted to: a
+`dbt run` against a dataset nobody declared is supposed to fail, for the same reason a
+load into a missing table is.
+
+It runs as `olist-transform`, which is a different service account from the one the
+pipeline uses, and the split is the point. The pipeline writes `olist_raw` and never
+needs to read it. dbt reads `olist_raw` and must never write to it. One account holding
+both sets of rights would leave that line resting on the models being correct; split in
+two, it rests on IAM. `olist-transform` holds `roles/bigquery.dataViewer` on
+`olist_raw`, which carries no permission that writes, and `dataEditor` on the two
+datasets it owns, which carries no permission to create a dataset.
+
+dbt impersonates that account itself, through `impersonate_service_account` in
+`dbt/profiles.yml`, which is the same arrangement `cli.py` makes for the pipeline.
+Application Default Credentials stay an ordinary user login and no service account key
+exists anywhere in this project.
+
+`dbt/profiles.yml` is committed, which is unusual and safe here: every value in it is
+read from the environment through `env_var()`, so the file holds no project, no
+location and no identity of its own. dbt does not look in the project directory for it,
+hence the `--profiles-dir` in every command below.
+
+`dbt/macros/generate_schema_name.sql` overrides dbt's default, which appends rather
+than replaces: a model configured into `olist_marts` against a target whose schema is
+`olist_staging` would land in `olist_staging_olist_marts`. That default is right for
+several people sharing one project, each in their own prefixed sandbox. Here it names a
+dataset that does not exist and that dbt may not create, so the override takes the
+configured name literally.
+
+### Staging
+
+Nine views, one per source table, and they are thin on purpose. `validate.py` settled
+the types and Terraform declared the modes, so there is nothing left to cast and nothing
+to coalesce. What these models do instead is name every column they pass on rather than
+`select *`, so a raw table that gains a column does not silently change the shape of
+everything downstream.
+
+Three of them do more than project, and each change is one the profiling evidence asked
+for:
+
+- `stg_orders` adds `order_purchase_date`, `date()` of the purchase timestamp. The three
+  child tables are partitioned on that date and carry it as a column; orders carries
+  only the timestamp it was derived from. Deriving it back means every model in the
+  layer joins and filters on one column with one name.
+- `stg_order_reviews` trims the comment title and message. 9,451 messages and 1,998
+  titles arrive with leading or trailing whitespace. The raw layer keeps bytes as they
+  came, which is the right rule for a raw layer, and trimming is a transformation. It
+  does not turn an empty comment into a null, because how many rows are whitespace only
+  was never measured.
+- `stg_geolocation` is `select distinct`. The raw table holds 1,000,163 coordinate
+  observations of which 261,831 duplicate an earlier row, and the view comes to 738,332.
+  It does not collapse to one row per zip code prefix: 19,015 prefixes are spread across
+  those rows, and picking or averaging a coordinate is an aggregation that belongs in a
+  model that says which it chose. It also keeps the 42 rows whose coordinates fall
+  outside Brazil, one of them in China, because dropping them here would hide them from
+  whoever should decide what to do about them.
+
+### Marts
+
+Two facts and three dimensions. The shape of `fct_orders` is dictated by a trap worth
+stating plainly, because it is the one that quietly ruins totals.
+
+All three child tables have more than one row per order, so joining any of them
+directly multiplies the order rows and every sum computed afterwards is wrong by a
+factor nobody notices. Items and payments are obviously many per order. Reviews are the
+one that catches people, and the arithmetic says so: the data holds 99,224 reviews, and
+768 of the 99,441 orders have none at all, so 98,673 orders carry 99,224 reviews and at
+least 551 of them carry more than one. A review is not one per order.
+
+So each child is aggregated to order grain in its own CTE and then left joined. Left,
+because an order with no children is still an order: 775 have no item, 768 have no
+review, one has no payment.
+
+Counts coalesce to zero and money does not. An order with no item rows has zero items,
+which is a fact. Its total price is not zero reais; it is absent, and a zero there reads
+as a free order to anyone who did not write the file.
+
+`fct_orders` also carries the question this dataset is best at: `days_late`, positive
+when an order arrived after the date it was promised, which is true of 7,827 of the
+96,476 orders that have both dates. It is null for an order not delivered, and for the
+eight delivered orders that carry no delivery timestamp.
+
+`fct_order_items` is the finer grain, 112,650 rows against 99,441, and any question
+about products or sellers has to be asked there: an order that bought three products
+from two sellers cannot answer it. Four of the order's columns are denormalised onto it
+and the rest are a join away, because copying the delivery timestamps onto 112,650 rows
+would invite someone to average them.
+
+`dim_customers` is grained on `customer_id`, which is not a person. The 99,441 rows
+hold 96,096 distinct `customer_unique_id` values, one of them appearing 17 times: a
+`customer_id` is one person on one order. The person-level column is carried as an
+attribute rather than becoming the grain, so a person-level question is a `GROUP BY`
+away and the choice of which city they live in belongs to whoever needs the answer.
+Neither dimension joins to geolocation, because 157 of 14,994 customer zip prefixes and
+7 of 2,246 seller prefixes have no geolocation row, and the ones that do have many.
+
+`dim_products` left joins the translation table and coalesces the English name to the
+Portuguese one. Two absences meet in that column and they should not look alike: two
+categories, `pc_gamer` and `portateis_cozinha_e_preparadores_de_alimentos`, have no
+translation but do have a category; the 610 products with no category at all stay null.
+
+Nothing in `olist_marts` is partitioned, and the sizes are why: `fct_orders` 24.16 MB,
+`fct_order_items` 23.52 MB, `dim_customers` 8.66 MB, `dim_products` 3.80 MB,
+`dim_sellers` 0.17 MB. BigQuery bills a minimum of 10 MB per table a query touches, so
+for the three dimensions pruning cannot help at all, and for the two facts the ceiling
+on the saving is a hundredth of a cent. The raw tables are partitioned because the
+loader writes one day at a time and needs a partition to replace; every model here is
+rebuilt whole.
+
+### The tests
+
+| Where | What |
+| --- | --- |
+| sources | `unique` on the five single-column keys the profiler counted as distinct |
+| staging | grain and domain tests, and `relationships` from each child to `stg_orders` |
+| `dbt/tests/` | the three composite grains, plus the fact table's own |
+| marts | dimension keys, and `relationships` from the facts to the dimensions |
+
+Three deliberate absences:
+
+**No `not_null` anywhere.** Every key column is `REQUIRED` in the table Terraform
+created, so BigQuery refuses a null before dbt could see one, and
+`tests/test_schema_export.py` fails if a mode ever changes. Such a test would restate a
+guarantee rather than check anything. Uniqueness is the opposite case: BigQuery does not
+enforce it at all, so those tests are the only thing that does.
+
+**No `unique` on `order_reviews.review_id`.** 789 values appear more than once,
+accounting for 814 rows beyond the first. The key is `review_id` with `order_id`, and a
+`unique` test on the column would fail and be right to.
+
+**No `dbt_utils`.** The three composite grains are plain `GROUP BY ... HAVING COUNT(*) >
+1` queries in `dbt/tests/`. `dbt_utils.unique_combination_of_columns` is the usual
+answer and the right one in a project with twenty of them; here it would add a package,
+a `packages.yml` and a `dbt deps` step to avoid writing five lines of SQL three times.
+
+Two of these tests asked something this project had never asked. The profiler counted
+that every order item belongs to an order that exists, because the loader needs the
+parent's purchase date to choose a partition. It never counted whether every item's
+product and seller exist. The `relationships` tests on `fct_order_items` ask it, and
+found no violations across all 112,650 items. That is one measurement rather than a
+constraint, which is why the tests stay.
+
+### Commands
+
+```bash
+set -a; source .env; set +a
+
+# Build every model and run every test in dependency order.
+uv run dbt build --project-dir dbt --profiles-dir dbt
+
+# Read the project without touching BigQuery. This is what CI runs.
+uv run dbt parse --project-dir dbt --profiles-dir dbt --no-partial-parse
+
+# Ask only whether the raw tables are intact, building nothing.
+uv run dbt test --project-dir dbt --profiles-dir dbt --select source:*
+```
+
+`dbt build` rather than `dbt run` followed by `dbt test`, because it runs a model's
+tests before anything downstream of it is built. `fct_order_items` inner joins to
+orders, which in a fact table normally deserves suspicion because it subtracts rows
+without saying so; it is safe here because `stg_order_items` carries a `relationships`
+test on `order_id` that fails before the fact table is built. Run separately, the same
+loss would be sitting in a table before anyone asked.
+
 ## Development
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest -q
+```
+
+And for the models:
+
+```bash
+uv run dbt parse --project-dir dbt --profiles-dir dbt --no-partial-parse
 ```
 
 And for the configuration:
@@ -432,9 +636,13 @@ terraform validate
 The test suite needs no credentials and makes no network call: the BigQuery client is
 replaced by a fake that reads back the JSON the loader streamed to it. `terraform
 validate` makes no call either, and neither module needs its token or credentials to be
-checked. CI runs the Python commands on 3.12 and the Terraform ones on 1.6.0, the two
-floors this project declares; development happens on newer versions of both, so CI is
-what keeps the floors honest.
+checked. `dbt parse` makes none either: the environment variables its profile reads are
+set to deliberately false values in CI, because parsing needs them to exist and nothing
+more.
+
+CI is three jobs, `check`, `dbt` and `terraform`. It runs the Python commands on 3.12
+and the Terraform ones on 1.6.0, the two floors this project declares; development
+happens on newer versions of both, so CI is what keeps the floors honest.
 
 `scripts/profile_raw.py` is the profiler the schemas and the rules were derived from.
 It uses the standard library only, so it runs before anything is installed:
@@ -480,6 +688,15 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
 - **Geolocation is loaded exactly as it arrives**, including 261,831 duplicate rows and
   42 coordinates outside Brazil. Cleaning it belongs in the modelling layer.
 - **The audit tables are not partitioned.** They are small and are read whole.
+- **Every dbt model is rebuilt whole.** No model is incremental, and none needs to be:
+  the five marts come to 60 MB in total. An incremental model trades a full rebuild for
+  state to reason about, and at this size there is nothing to buy with it.
+- **Nothing schedules dbt.** `dbt build` is run by hand, after a load, by whoever
+  remembers. Orchestration is a later phase and so is the dashboard that would read
+  `olist_marts`.
+- **A dbt test failure is reported, not prevented.** The tests run after the models they
+  describe are built, which is what `dbt build` improves on only in dependency order: a
+  mart whose own test fails still exists in BigQuery, holding the rows that failed it.
 - **The dataset is fixed and historical.** The daily loading here simulates a daily
   feed over data that has already stopped arriving.
 - Not here yet: dbt, orchestration, Spark, a dashboard, or staging through Cloud
