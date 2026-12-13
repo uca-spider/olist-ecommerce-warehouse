@@ -90,8 +90,10 @@ those 85 values, so it stays a TIMESTAMP.
 The source timestamps carry no timezone. They are loaded unchanged, which means
 BigQuery reads them as UTC. That keeps the date this pipeline computes for partitioning
 identical to BigQuery's own `DATE()` of the same column, so a partition can never
-disagree with its contents. Interpreting them as Brazilian local time is a modelling
-decision and belongs in the layer above this one.
+disagree with its contents. Interpreting them as Brazilian local time would be a
+modelling decision, and the layer above declined to make it: dbt casts these columns to
+DATETIME, a civil time with no zone, and so carries the files' own silence forward
+instead of replacing it with a guess. `dbt/models/staging/stg_orders.sql` argues it.
 
 ### Money is NUMERIC, coordinates are FLOAT64
 

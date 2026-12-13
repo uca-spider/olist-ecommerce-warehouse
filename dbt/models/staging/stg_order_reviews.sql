@@ -10,6 +10,10 @@
 -- whitespace becomes an empty string after trimming, and how many rows that affects was
 -- never profiled, so the question of whether absent and empty should look the same is
 -- left to whoever measures it.
+--
+-- Both timestamps become DATETIME for the reason stg_orders.sql sets out at length.
+-- review_creation_date keeps its time of day while it is at it: it looks date-only, and
+-- 85 of the 99,224 rows are not, which is why the raw column is not a DATE either.
 
 select
     review_id,
@@ -17,8 +21,8 @@ select
     review_score,
     trim(review_comment_title) as review_comment_title,
     trim(review_comment_message) as review_comment_message,
-    review_creation_date,
-    review_answer_timestamp,
+    datetime(review_creation_date) as review_creation_date,
+    datetime(review_answer_timestamp) as review_answer_timestamp,
     order_purchase_date
 
 from {{ source('raw', 'order_reviews') }}
