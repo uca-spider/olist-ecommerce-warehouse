@@ -1,0 +1,41 @@
+# Committed on purpose, and it holds nothing secret: every value is read from the
+# environment, from the same .env the pipeline reads. The usual reason profiles.yml is
+# kept outside a repository is that people put credentials in it. There are none here.
+#
+# dbt does not look in this directory on its own, so it is passed the directory
+# explicitly:
+#
+#   uv run dbt debug --project-dir dbt --profiles-dir dbt
+#
+olist:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+
+      # oauth means Application Default Credentials: the ordinary user login from
+      # `gcloud auth application-default login`. No key file, and none exists.
+      method: oauth
+
+      # And then dbt exchanges those credentials for a short lived token belonging to
+      # the transform account, which is the same arrangement cli.py makes in
+      # credentials_for(). The identity doing the work is therefore named in a variable
+      # that can be echoed, not buried in a JSON file in ~/.config that no prompt
+      # reveals. This project has already lost an afternoon to that distinction.
+      impersonate_service_account: "{{ env_var('TRANSFORM_SERVICE_ACCOUNT') }}"
+
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      location: "{{ env_var('BQ_LOCATION') }}"
+
+      # Where a model lands when it configures no schema of its own. Every model in
+      # dbt_project.yml does configure one, so this is a fallback rather than a
+      # setting, and it points at staging because that is the harmless of the two.
+      dataset: "{{ env_var('STAGING_DATASET') }}"
+
+      # Four models built at once. BigQuery is doing the work, so this governs how many
+      # queries are in flight rather than how much machine is used here.
+      threads: 4
+
+      # A model that has not finished in ten minutes is not slow, it is wrong.
+      job_execution_timeout_seconds: 600
+      job_retries: 1

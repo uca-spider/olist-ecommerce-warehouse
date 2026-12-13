@@ -19,6 +19,22 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+# dbt is a tool this repository runs, not a library its code imports. It is a group
+# rather than a dependency of olist-pipeline because nothing under src/olist_pipeline/
+# imports it and nothing in dbt/ imports the pipeline: installing the pipeline should
+# not drag dbt and its own dependency tree along.
+#
+# It is still declared here rather than installed globally. The version of dbt that
+# built a model is part of how that model was built, and `uv tool install` would leave
+# it recorded nowhere. uv.lock pins the exact versions; these are floors.
+#
+# dbt-bigquery already requires dbt-core, which is named anyway because the `dbt`
+# command this repository runs comes from dbt-core, and a thing this project invokes is
+# a dependency of it whoever else happens to pull it in.
+dbt = [
+    "dbt-core>=1.8",
+    "dbt-bigquery>=1.8",
+]
 
 [build-system]
 requires = ["hatchling"]

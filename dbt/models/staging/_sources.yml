@@ -1,0 +1,91 @@
+# The nine tables dbt reads. The two audit tables in olist_raw, quarantine and
+# load_audit, are not declared here: they describe the pipeline's own runs rather than
+# the business, and no model reads them. Declaring a source nothing selects from would
+# be a claim about the project that is not true.
+#
+# Every uniqueness test below is taken from docs/data_profile.md, which was written by
+# profiling the real files. None of it is assumed from the column names.
+#
+# not_null is absent on purpose. Each of these key columns is REQUIRED in the table
+# Terraform created, so BigQuery refuses a null before dbt could ever see one, and
+# tests/test_schema_export.py fails if a mode ever changes. A test there would restate
+# a guarantee that already exists. Uniqueness is different: BigQuery does not enforce
+# it at all, so these tests are the only thing that checks it.
+
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Tables loaded from the Kaggle Olist CSV files by the olist CLI. Terraform owns
+      their structure and the pipeline owns their rows. dbt only reads them, and the
+      IAM grant on this dataset gives it no way to do anything else.
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: "{{ env_var('RAW_DATASET') }}"
+
+    tables:
+      - name: orders
+        description: One row per order. Partitioned by day on order_purchase_timestamp.
+        columns:
+          - name: order_id
+            description: 99,441 rows, 99,441 distinct.
+            data_tests:
+              - unique
+
+      - name: order_items
+        description: >
+          One row per item within an order, 112,650 of them. The key is order_id with
+          order_item_id; neither column is unique alone, so the test for it arrives
+          with the staging model that can build the pair.
+
+      - name: order_payments
+        description: >
+          One row per payment instrument used on an order, 103,886 of them. The key is
+          order_id with payment_sequential, tested with the staging model for the same
+          reason as order_items.
+
+      - name: order_reviews
+        description: >
+          99,224 reviews. review_id is NOT unique on its own: 789 values appear more
+          than once, accounting for 814 rows beyond the first. The unique pair is
+          review_id with order_id. A unique test on review_id here would fail, and it
+          would be right to.
+
+      - name: customers
+        description: >
+          99,441 rows. A customer_id is one person's one order, not a person: these
+          rows hold only 96,096 distinct customer_unique_id values.
+        columns:
+          - name: customer_id
+            description: 99,441 rows, 99,441 distinct.
+            data_tests:
+              - unique
+
+      - name: sellers
+        columns:
+          - name: seller_id
+            description: 3,095 rows, 3,095 distinct.
+            data_tests:
+              - unique
+
+      - name: products
+        columns:
+          - name: product_id
+            description: 32,951 rows, 32,951 distinct.
+            data_tests:
+              - unique
+
+      - name: geolocation
+        description: >
+          1,000,163 coordinate observations, loaded exactly as they arrive. It has no
+          key and no uniqueness to test: 19,015 distinct zip code prefixes, and 261,831
+          rows are exact duplicates of an earlier row. Treating it as a lookup table is
+          a modelling decision, and it belongs in a model rather than here.
+
+      - name: product_category_name_translation
+        description: 71 Portuguese category names and their English equivalents.
+        columns:
+          - name: product_category_name
+            description: 71 rows, 71 distinct.
+            data_tests:
+              - unique

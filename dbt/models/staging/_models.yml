@@ -1,0 +1,44 @@
+# Tests on the models, as opposed to _sources.yml which tests what arrived. A test here
+# asserts something about what this layer promises; a test there asserts something about
+# the file it came from.
+#
+# not_null is absent for the same reason it is absent there. order_id and
+# order_purchase_timestamp are REQUIRED in the raw table, and a date() of a non-null
+# timestamp is non-null, so no row that could fail such a test can reach this view.
+
+version: 2
+
+models:
+  - name: stg_orders
+    description: One row per order, with the partition date derived back from the purchase timestamp.
+    columns:
+      - name: order_id
+        description: The grain of this model.
+        data_tests:
+          - unique
+
+      - name: order_status
+        description: >
+          Eight values, counted in docs/data_profile.md across all 99,441 orders:
+          approved, canceled, created, delivered, invoiced, processing, shipped and
+          unavailable. A ninth would mean the feed changed, which is worth being told
+          about rather than discovering in a chart.
+        data_tests:
+          # The values nest under `arguments` rather than sitting directly under the
+          # test name. Both parse in dbt 1.12, and the flat form is deprecated.
+          - accepted_values:
+              arguments:
+                values:
+                  - approved
+                  - canceled
+                  - created
+                  - delivered
+                  - invoiced
+                  - processing
+                  - shipped
+                  - unavailable
+
+      - name: order_purchase_date
+        description: >
+          date(order_purchase_timestamp), the column the three child tables are
+          partitioned on.

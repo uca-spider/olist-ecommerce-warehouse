@@ -1,0 +1,28 @@
+name: olist
+version: 0.1.0
+config-version: 2
+
+# The key in profiles.yml this project authenticates with.
+profile: olist
+
+# A floor rather than a pin. uv.lock holds the exact version; this line exists so a
+# much older dbt fails here, with a sentence about versions, instead of failing later
+# on a keyword it does not know.
+#
+# All three numbers are required. ">=1.8" is refused with `is not a valid semantic
+# version`, a stricter reading than the one pip and uv take of the same string.
+require-dbt-version: ">=1.8.0"
+
+models:
+  olist:
+    staging:
+      # Views, because a staging model renames columns and settles types and does
+      # nothing a query has to pay for twice. A view also cannot go stale: it reads
+      # olist_raw as it is right now, which is the point while a backfill is running.
+      +materialized: view
+      +schema: "{{ env_var('STAGING_DATASET') }}"
+
+# There is no marts: block yet, and no models/marts directory, because there is no mart
+# yet. dbt warns about a configuration path matching no resource, and a directory git
+# cannot even track would be a promise rather than a structure. Both arrive with the
+# first mart, as +materialized: table and +schema from MARTS_DATASET.

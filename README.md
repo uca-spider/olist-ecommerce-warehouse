@@ -43,6 +43,13 @@ only column this pipeline adds to any table.
 
 Order purchase dates span 774 days, of which 634 hold at least one order.
 
+All of it is loaded. The history went in as three runs, one per year, and each
+reconciled: 1,371 rows for 2016, 188,534 for 2017, 225,296 for 2018. That is 415,201,
+which is every row of the four files. It was split by year rather than run as one
+command because an audit row is written only after a run finishes, so a single run that
+died late would have left thousands of partitions written and no record that anything
+had happened.
+
 ## Getting the data
 
 The CSV files are not in this repository. `data/raw/` is git-ignored.
@@ -77,6 +84,13 @@ Then fill in `.env`:
 | `RAW_DATASET` | the dataset to load into, `olist_raw` by default |
 | `DATA_DIR` | where the CSV files are, `data/raw` by default |
 | `PIPELINE_SERVICE_ACCOUNT` | the account a real load impersonates. Optional, see [Credentials](#credentials) |
+| `STAGING_DATASET` | the dataset dbt builds its staging models in, `olist_staging` by default |
+| `MARTS_DATASET` | the dataset dbt builds its marts in, `olist_marts` by default |
+| `TRANSFORM_SERVICE_ACCOUNT` | the account dbt impersonates. Read on `olist_raw`, write on the two above |
+
+The last three are read by dbt and by nothing else. `config.py` does not know they
+exist, and `dbt/` does not import the pipeline. They share a file because they describe
+one warehouse, not because one program reads both.
 
 Only the commands that talk to BigQuery need the first two. `olist validate` and
 `olist load --dry-run` run without them, and `terraform output -raw env_file` prints
@@ -431,10 +445,6 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
 
 ## Limitations
 
-- **One day of orders has been loaded, not the history.** 2017-11-24 is in BigQuery and
-  reconciles, and `bq show` counts the 1,176 orders the profiler counted. The five
-  reference tables are loaded in full, 1,135,721 rows. The other 633 days with orders
-  have not been loaded.
 - **Reconciliation proves a write, not a survival.** It compares what a file held with
   what BigQuery acknowledged writing, and it cannot tell you the rows are still there.
   On a sandbox project this was not academic: a load of the 2017-11-24 partition
@@ -453,7 +463,10 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
   updating `required_status_checks` leaves a pull request waiting for a check that will
   never report.
 - **A full history is 774 load jobs per dated table.** Loading one day at a time is
-  what makes a day idempotent, and the price is one job per day per table.
+  what makes a day idempotent, and the price is one job per day per table. Measured over
+  the backfill: 3,096 jobs at 31.5 a minute, so about an hour and forty minutes. The
+  quota is 1,500 load jobs per table per day, which means a full reload is affordable
+  and two in one day are not.
 - **A daily run reads the whole file.** The source is a static CSV with no index, so
   selecting one day means reading all of it. A run of 2017-11-24 reads 99,441 orders to
   write 1,176.
