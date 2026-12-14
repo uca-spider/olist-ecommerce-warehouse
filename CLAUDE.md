@@ -48,9 +48,27 @@ service account `olist-transform` which reads `olist_raw` and writes the other t
 a dbt project of nine staging views and five marts models with twenty-seven tests over
 them. The full history is loaded, 415,201 order rows across 774 daily partitions.
 
-There is no current phase. Spark, orchestration, dashboards and GCS staging are all
-still out of scope, and stay out until a phase here names one. Do not add placeholder
-folders for them, and do not start on one because it looks like the obvious next step.
+Phase 4 is the current phase: a Looker Studio dashboard over `olist_marts`, and the
+aggregate models that feed it. Two pages. The first says what this business is, the
+second asks one question — whether late delivery costs Olist its reviews — and answers
+it down to where lateness happens.
+
+The dashboard itself is not in this repository and cannot be. It is built by hand in
+Looker Studio, which is a browser product, and what the repository holds is the models
+underneath it and a link to it. That split decides the rest of the phase: every number
+the dashboard shows must come from a column that already exists, so no SQL is written
+inside Looker. Logic there would have no test, no history and nothing to review.
+
+dbt gains four aggregate models in `olist_marts`, named `agg_`, each a few hundred rows
+at most: one row per month, per state, per category, per lateness bucket. `dim_` and
+`fct_` are taken and these are neither.
+
+Terraform gains nothing. No dataset, no identity, no grant: a Looker Studio report runs
+its queries as the account that owns it. If that turns out to be wrong, stop and say so
+rather than adding a service account to make it work.
+
+Spark, orchestration and GCS staging stay out of scope. Do not add placeholder folders
+for them, and do not start on one because it looks like the obvious next step.
 
 The module layout is fixed:
 
