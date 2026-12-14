@@ -533,9 +533,16 @@ which is a fact. Its total price is not zero reais; it is absent, and a zero the
 as a free order to anyone who did not write the file.
 
 `fct_orders` also carries the question this dataset is best at: `days_late`, positive
-when an order arrived after the date it was promised, which is true of 7,827 of the
-96,476 orders that have both dates. It is null for an order not delivered, and for the
-eight delivered orders that carry no delivery timestamp.
+when an order arrived after the date it was promised, which is true of 6,535 of the
+96,476 orders that have both dates. A further 1,292 arrived during the promised day and
+count as zero, because a promise made as a day is kept by arriving inside it. It is null
+wherever a delivery timestamp is missing: the eight delivered orders that carry none,
+and every order not delivered apart from six that carry one anyway.
+
+Those dates are generous, which changes what the column is for. Measured over
+`fct_orders`, the median comparable order arrives twelve days early and nine in ten
+arrive early at all, so lateness here is a tail and not the ordinary case. The useful
+question is not how long delivery takes but what the 6.8% have in common.
 
 `fct_order_items` is the finer grain, 112,650 rows against 99,441, and any question
 about products or sellers has to be asked there: an order that bought three products
