@@ -84,8 +84,11 @@ select
         orders.order_estimated_delivery_date, orders.order_purchase_date, day
     ) as days_promised,
 
-    -- Positive means late. This is the dataset's most useful question: 7,827 of the
-    -- 96,476 orders with both dates arrived after the date they were promised.
+    -- Positive means late. This is the dataset's most useful question: 6,535 of the
+    -- 96,476 orders with both dates arrived after the date they were promised, and
+    -- 1,292 more arrived during it. Comparing dates rather than a moment against a
+    -- date is what separates those two groups; the profiler originally did not, and
+    -- reported their sum.
     date_diff(
         date(orders.order_delivered_customer_date),
         orders.order_estimated_delivery_date,

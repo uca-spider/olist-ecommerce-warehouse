@@ -494,7 +494,12 @@ def check_order_timestamps(path: Path) -> None:
         delivered = moments.get("order_delivered_customer_date")
         if estimated is not None and delivered is not None:
             comparable += 1
-            if delivered > estimated:
+            # Both sides as dates, deliberately. order_estimated_delivery_date carries no
+            # time of day in any row of this dataset and parses to midnight, while the
+            # delivery is a real moment, so comparing them directly makes every order
+            # that arrived during the promised day look late: 13:00 is after 00:00. The
+            # promise is a day, not an instant, and it is kept by arriving inside it.
+            if delivered.date() > estimated.date():
                 late_deliveries += 1
 
     print("out-of-sequence pairs:")

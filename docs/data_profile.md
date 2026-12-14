@@ -176,8 +176,12 @@ away good rows:
 - **Delivered orders without a delivery timestamp.** 8 of 96,478 delivered orders have
   no `order_delivered_customer_date`, and 2 have no carrier date. Worth a test in the
   modelling layer; not worth refusing the order.
-- **Late deliveries.** 7,827 of 96,476 orders arrived after the estimated date. This is
-  a business outcome and the dataset's most useful question.
+- **Late deliveries.** 6,535 of 96,476 orders arrived after the estimated date, and a
+  further 1,292 arrived during that day. This is a business outcome and the dataset's
+  most useful question. The profiler first reported 7,827 by comparing a delivery
+  moment against an estimated date parsed to midnight, which made every order that
+  arrived inside the promised day look late; the promise is a day, and arriving within
+  it keeps it.
 - **Status and payment type domains.** `order_status` has 8 values (approved, canceled,
   created, delivered, invoiced, processing, shipped, unavailable) and `payment_type` has
   5 (boleto, credit_card, debit_card, not_defined, voucher). A ninth status in a future

@@ -50,9 +50,12 @@ models:
 
       - name: days_late
         description: >
-          Days between the delivery and the date promised. Positive means late: 7,827 of
-          the 96,476 orders with both dates. Null for an order not delivered, and for
-          the 8 delivered orders carrying no delivery timestamp.
+          Days between the delivery and the date promised. Positive means late: 6,535 of
+          the 96,476 orders with both dates, with 1,292 more delivered during the
+          promised day and so counted as zero rather than as late. Null wherever a
+          delivery timestamp is missing, which is the 8 delivered orders that carry
+          none and every order not delivered, except six that carry one regardless of
+          their status and are therefore inside the 96,476.
 
       - name: items_price
         description: >
