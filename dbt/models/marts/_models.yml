@@ -96,3 +96,71 @@ models:
               arguments:
                 to: ref('dim_sellers')
                 field: seller_id
+
+  - name: agg_orders_monthly
+    description: >
+      One row per month of purchase. Built for the dashboard rather than for a question,
+      so every figure a tile or a line needs is a column. Order counts, delivered-only
+      money and the lateness denominator are separate columns because dividing by the
+      wrong population is the easiest wrong number to publish.
+    columns:
+      - name: order_month
+        description: The grain, the first day of the month. 26 months of data.
+        data_tests:
+          - unique
+
+      - name: late_rate
+        description: >
+          Correct at month grain and meaningless away from it. A total across months
+          divides the summed counts rather than averaging these.
+
+  - name: agg_orders_by_state
+    description: >
+      One row per customer state. The customer's state, not the seller's: an order has
+      one customer and may have several sellers.
+    columns:
+      - name: customer_state
+        description: The grain. 27 states.
+        data_tests:
+          - unique
+
+  - name: agg_category_performance
+    description: >
+      One row per product category, measured at item grain because a category belongs to
+      a product and an order may hold several. order_count therefore counts distinct
+      orders that touched the category, and one order appears in several rows.
+    columns:
+      - name: product_category
+        description: >
+          Null for the 610 products the source gave no category at all. The unique test
+          ignores nulls, which is the behaviour wanted here.
+        data_tests:
+          - unique
+
+  - name: agg_review_by_lateness
+    description: >
+      One row per lateness bucket, measured over reviews rather than over orders, so a
+      score counts once per review and one_star_count is exact. Only orders holding both
+      a delivery and an estimate are in scope.
+    columns:
+      - name: lateness_bucket
+        description: The label a chart shows. Six buckets, cut at boundaries days_late
+          was measured against.
+        data_tests:
+          - unique
+          - accepted_values:
+              arguments:
+                values:
+                  - eight or more days early
+                  - one to seven days early
+                  - on the promised day
+                  - one to three days late
+                  - four to seven days late
+                  - eight or more days late
+
+      - name: bucket_order
+        description: >
+          What a chart sorts on, because the labels sort alphabetically and would put
+          "eight or more days early" beside "eight or more days late".
+        data_tests:
+          - unique

@@ -8,11 +8,13 @@ rows BigQuery wrote, plus the rows that were refused, plus the rows belonging to
 the run did not cover.
 
 Three layers are here: the ingestion CLI, the Terraform that creates the datasets, the
-tables and the two identities that write them, and the dbt models that turn eleven raw
-tables into five. A dashboard comes later.
+tables and the two identities that write them, and the dbt models that turn nine raw
+tables into nine views and nine models. The last four of those are aggregates meant to be
+read by a Looker Studio dashboard, which is built in a browser and is not part of this
+repository.
 
 The whole history is loaded. 415,201 order rows across 774 daily partitions, 1,135,721
-rows in the five reference tables, and 14 dbt models with 27 tests over them.
+rows in the five reference tables, and 18 dbt models with 36 tests over them.
 
 The dataset is from Brazil, covers a fixed historical period from 2016-09-04 to
 2018-10-17, and holds 1,550,922 rows across nine files. It is small. This project
@@ -27,7 +29,7 @@ data/raw CSV  ->  Python ingestion CLI  ->  validate / quarantine  ->  BigQuery 
                                                   |                     dbt  ->  `olist_staging`  (9 views)
                                                   |                              |
                                                   |                              v
-                                                  |                     dbt  ->  `olist_marts`    (2 facts, 3 dimensions)
+                                                  |                     dbt  ->  `olist_marts`    (2 facts, 3 dimensions, 4 aggregates)
                                                   |
                                                   +-> BigQuery table `quarantine` (rejected rows with reason)
                                                   +-> BigQuery table `load_audit` (per-table, per-run counts)
@@ -571,14 +573,71 @@ on the saving is a hundredth of a cent. The raw tables are partitioned because t
 loader writes one day at a time and needs a partition to replace; every model here is
 rebuilt whole.
 
+### Aggregates
+
+Four more models in `olist_marts`, named `agg_`, and they are the first in this project
+built for a reader rather than for a question. One row per month, per customer state, per
+product category, per lateness bucket — hundreds of rows at most, where the facts hold
+hundreds of thousands. `dim_` and `fct_` were taken and these are neither.
+
+They exist so that nothing is computed inside Looker Studio. Logic written in a
+dashboard has no test, no history and nothing to review, and it cannot be shown to
+anyone who asks how a number was reached. Every figure on the dashboard therefore comes
+from a column that already exists here.
+
+Three populations live in each row of the two order-grain aggregates, and they are named
+instead of mixed. `order_count` is every order placed. The `delivered_` columns count
+only orders that reached the customer, because the 625 canceled and 609 unavailable
+orders carry R$97,243 between them and money that may still be refunded is not revenue.
+`comparable_order_count` is the orders that can be judged late at all, meaning the ones
+holding both a delivery and an estimate. Dividing by the wrong one of those three is the
+easiest wrong number to publish, so each is a column of its own.
+
+`agg_review_by_lateness` is the one the dashboard exists for, and it is measured over
+reviews rather than over orders: `fct_orders` carries an average per order, so a bucket
+built from that would weight an order with one review the same as an order with three.
+
+| Delivery | Orders | Reviews | Mean score | One star |
+| --- | --- | --- | --- | --- |
+| 8 or more days early | 70,934 | 71,339 | 4.32 | 6.5% |
+| 1 to 7 days early | 17,234 | 17,319 | 4.20 | 7.1% |
+| on the promised day | 1,280 | 1,291 | 4.03 | 8.5% |
+| 1 to 3 days late | 1,852 | 1,856 | 3.29 | 25.2% |
+| 4 to 7 days late | 1,748 | 1,756 | 2.10 | 58.5% |
+| 8 or more days late | 2,782 | 2,798 | 1.70 | 69.7% |
+
+The cliff is between the third row and the fourth. Arriving on the promised day draws a
+one-star review 8.5% of the time; arriving a single day after it, 25.2%. By four days
+late an outright majority of customers give one star. The generous estimates are not a
+weakness in Olist's promise, they are what protects it, and the 6,535 orders that miss it
+anyway pay out of all proportion to how late they are.
+
+Those bucket counts are lower than the ones `fct_orders` reports for the same boundaries
+— 1,280 against 1,292 on the promised day — and the gap is deliberate. A review-grain
+model has no row for an order nobody reviewed. 95,830 of the 96,476 comparable orders
+appear here; the missing 646 were never reviewed.
+
+Each of the other three carries a reconciliation test, and they are the only tests on
+these models that can fail. A `unique` on a column that a `GROUP BY` produced is
+guaranteed by that `GROUP BY`, so it states the grain and checks nothing. The
+reconciliations compare each aggregate against the fact table it came from: the counts
+must sum to the fact's own, and the delivered money must match to the cent, which is
+exact rather than approximate because price and freight are `NUMERIC` and not `FLOAT64`.
+They are the same rule the loader applies between a file and BigQuery, one layer higher,
+and they catch a `GROUP BY` that drops rows or an inner join that quietly subtracts them.
+`agg_review_by_lateness` has none, because reconciling it would mean recomputing the
+join it is built from, and a test that repeats a model's own arithmetic agrees with it by
+construction.
+
 ### The tests
 
 | Where | What |
 | --- | --- |
 | sources | `unique` on the five single-column keys the profiler counted as distinct |
 | staging | grain and domain tests, and `relationships` from each child to `stg_orders` |
-| `dbt/tests/` | the three composite grains, plus the fact table's own |
+| `dbt/tests/` | the three composite grains, the fact table's own, and three reconciliations |
 | marts | dimension keys, and `relationships` from the facts to the dimensions |
+| aggregates | the grain of each, and the reconciliation back to the fact it came from |
 
 Three deliberate absences:
 
@@ -714,14 +773,20 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
   42 coordinates outside Brazil. Cleaning it belongs in the modelling layer.
 - **The audit tables are not partitioned.** They are small and are read whole.
 - **Every dbt model is rebuilt whole.** No model is incremental, and none needs to be:
-  the five marts come to 60 MB in total. An incremental model trades a full rebuild for
-  state to reason about, and at this size there is nothing to buy with it.
+  the two facts and three dimensions come to 60 MB in total and the four aggregates are
+  hundreds of rows. An incremental model trades a full rebuild for state to reason about,
+  and at this size there is nothing to buy with it.
 - **Nothing schedules dbt.** `dbt build` is run by hand, after a load, by whoever
-  remembers. Orchestration is a later phase and so is the dashboard that would read
-  `olist_marts`.
+  remembers. Orchestration is a later phase, and there is less to schedule here than it
+  looks: the source stopped producing rows in 2018, so a daily run would find nothing new
+  to load.
+- **The dashboard is not in this repository.** Looker Studio is a browser product and
+  what it builds cannot be committed, reviewed or diffed. The repository holds the
+  aggregates underneath it, and the discipline that keeps them meaningful is that no SQL
+  is written inside Looker at all.
 - **A dbt test failure is reported, not prevented.** The tests run after the models they
   describe are built, which is what `dbt build` improves on only in dependency order: a
   mart whose own test fails still exists in BigQuery, holding the rows that failed it.
 - **The dataset is fixed and historical.** The daily loading here simulates a daily
   feed over data that has already stopped arriving.
-- Not here yet: orchestration, Spark, a dashboard, or staging through Cloud Storage.
+- Not here yet: orchestration, Spark, or staging through Cloud Storage.
