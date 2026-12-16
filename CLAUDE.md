@@ -48,27 +48,27 @@ service account `olist-transform` which reads `olist_raw` and writes the other t
 a dbt project of nine staging views and five marts models with twenty-seven tests over
 them. The full history is loaded, 415,201 order rows across 774 daily partitions.
 
-Phase 4 is the current phase: a Looker Studio dashboard over `olist_marts`, and the
-aggregate models that feed it. Two pages. The first says what this business is, the
-second asks one question — whether late delivery costs Olist its reviews — and answers
-it down to where lateness happens.
+Phase 4 is finished: four aggregate models in `olist_marts`, named `agg_`, one row per
+month, per state, per category and per lateness bucket, each with a reconciliation test
+back to the fact it came from; and a two-page Data Studio dashboard over them, linked
+from the README. Terraform gained nothing, as intended.
 
-The dashboard itself is not in this repository and cannot be. It is built by hand in
-Looker Studio, which is a browser product, and what the repository holds is the models
-underneath it and a link to it. That split decides the rest of the phase: every number
-the dashboard shows must come from a column that already exists, so no SQL is written
-inside Looker. Logic there would have no test, no history and nothing to review.
+Three rules from that phase outlive it.
 
-dbt gains four aggregate models in `olist_marts`, named `agg_`, each a few hundred rows
-at most: one row per month, per state, per category, per lateness bucket. `dim_` and
-`fct_` are taken and these are neither.
+The dashboard is not in this repository and cannot be. It is built by hand in a browser
+and what the repository holds is the models underneath it and a link to it.
 
-Terraform gains nothing. No dataset, no identity, no grant: a Looker Studio report runs
-its queries as the account that owns it. If that turns out to be wrong, stop and say so
-rather than adding a service account to make it work.
+No SQL is written inside Data Studio. Every number it shows comes from a column that
+already exists, because logic there would have no test, no history and nothing to
+review. A new question means a new model in dbt, not a calculated field.
 
-Spark, orchestration and GCS staging stay out of scope. Do not add placeholder folders
-for them, and do not start on one because it looks like the obvious next step.
+The four aggregates are extracted into Data Studio's own storage, so a reader queries
+BigQuery not at all. If a change ever seems to need a service account to make the
+dashboard work, stop and say so rather than adding one.
+
+There is no current phase. Spark, orchestration and GCS staging stay out of scope until
+a phase here names one. Do not add placeholder folders for them, and do not start on one
+because it looks like the obvious next step.
 
 The module layout is fixed:
 

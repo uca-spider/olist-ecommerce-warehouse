@@ -1,7 +1,7 @@
 -- One row per month of purchase, from 2016-09 to 2018-10. This is the first model in
 -- the project built for a reader rather than for a question, and that changes what
 -- belongs in it: every figure a tile or a line needs, already aggregated, so that
--- nothing is computed inside Looker Studio where it would carry no test and no history.
+-- nothing is computed inside Data Studio where it would carry no test and no history.
 --
 -- Three populations live in each row and they are named rather than mixed. order_count
 -- is every order placed. The delivered_ columns count only orders that reached the

@@ -1,5 +1,16 @@
 # Olist e-commerce warehouse
 
+**[The dashboard](https://datastudio.google.com/reporting/4e1d9968-1128-4e6b-a04b-98cbdb34dacb)** — two pages, no login needed. It is the end of the chain the rest of this file describes.
+
+![The first page of the dashboard: 99,441 orders, 96,478 delivered, R$13,221,498 of
+revenue, monthly lines for orders and money, and the ten categories and ten states that
+carry the most of each.](docs/dashboard-page-1.png)
+
+![The second page: 6,535 late orders out of 96,476 that can be judged, average review
+score falling from 4.32 to 1.70 across six lateness buckets, one-star share rising from
+6.5% to 69.7% across the same six, the late rate by month, and a table of all 27 states
+ranked by late rate.](docs/dashboard-page-2.png)
+
 A Python CLI that loads the nine Olist Brazilian e-commerce CSV files into a BigQuery
 dataset, one day at a time, and a dbt project that models what was loaded into a star
 schema. Every row is validated before it is loaded, every refused row is kept with the
@@ -9,9 +20,8 @@ the run did not cover.
 
 Three layers are here: the ingestion CLI, the Terraform that creates the datasets, the
 tables and the two identities that write them, and the dbt models that turn nine raw
-tables into nine views and nine models. The last four of those are aggregates meant to be
-read by a Looker Studio dashboard, which is built in a browser and is not part of this
-repository.
+tables into nine views and nine models. The last four of those are aggregates read by a
+Data Studio dashboard, which is built in a browser and is not part of this repository.
 
 The whole history is loaded. 415,201 order rows across 774 daily partitions, 1,135,721
 rows in the five reference tables, and 18 dbt models with 36 tests over them.
@@ -580,7 +590,7 @@ built for a reader rather than for a question. One row per month, per customer s
 product category, per lateness bucket — hundreds of rows at most, where the facts hold
 hundreds of thousands. `dim_` and `fct_` were taken and these are neither.
 
-They exist so that nothing is computed inside Looker Studio. Logic written in a
+They exist so that nothing is computed inside Data Studio. Logic written in a
 dashboard has no test, no history and nothing to review, and it cannot be shown to
 anyone who asks how a number was reached. Every figure on the dashboard therefore comes
 from a column that already exists here.
@@ -628,6 +638,34 @@ and they catch a `GROUP BY` that drops rows or an inner join that quietly subtra
 `agg_review_by_lateness` has none, because reconciling it would mean recomputing the
 join it is built from, and a test that repeats a model's own arithmetic agrees with it by
 construction.
+
+### The dashboard
+
+Two pages, built by hand in Data Studio over the four aggregates and nothing else. The
+link is at the top of this file and needs no login.
+
+The first page says what this business is: 99,441 orders, 96,478 of them delivered,
+R$13,221,498 of revenue, a monthly line for orders and another for money, and the ten
+categories and ten states that carry the most of each. The second page asks one question
+and answers it to the end — whether a late delivery costs Olist its reviews.
+
+Two notes sit on those pages because two charts would otherwise be read backwards, and
+both say something the charts cannot. The order line falls off a cliff at the right edge,
+and the cliff is the data ending rather than the business: August 2018 is the last
+complete month with 6,512 orders, September holds 16 and October 4, and none of those 20
+had been delivered when the snapshot was taken. The late-rate line opens at 100%, and
+that figure is one order: September 2016 holds four orders of which one could be judged
+against a promise, and it missed. November 2016 has no orders at all.
+
+The state table is a table rather than a bar chart, and that is the one layout decision
+worth explaining. It began as bars with `late_rate` on one axis and `order_count` on the
+other, which made São Paulo look like the worst state in Brazil — it has the most late
+orders, 1,820, because it has the most orders, 40,495. Its rate is 4.5%, among the
+country's best. Two scales drawn as two bar heights are read as one comparison, so the
+chart said the opposite of what the data holds. A table puts both numbers on the row as
+numbers, with a bar only inside the column that sorts it, and the ranking it gives is
+Alagoas at 21.4% and Roraima at 12.2% off 41 orders, which a reader can now weigh for
+themselves.
 
 ### The tests
 
@@ -780,10 +818,19 @@ python3 scripts/profile_raw.py > docs/data_profile_raw.txt
   remembers. Orchestration is a later phase, and there is less to schedule here than it
   looks: the source stopped producing rows in 2018, so a daily run would find nothing new
   to load.
-- **The dashboard is not in this repository.** Looker Studio is a browser product and
-  what it builds cannot be committed, reviewed or diffed. The repository holds the
-  aggregates underneath it, and the discipline that keeps them meaningful is that no SQL
-  is written inside Looker at all.
+- **The dashboard is not in this repository.** Data Studio is a browser product and what
+  it builds cannot be committed, reviewed or diffed. The repository holds the aggregates
+  underneath it, and the discipline that keeps them meaningful is that no SQL is written
+  inside Data Studio at all.
+- **The dashboard shows friendly labels, not column names.** `late_rate` reads as "Late"
+  and `delivered_items_price` as "Revenue". The renaming happens in the data source and
+  changes no value, but it means a figure on screen and the column behind it are spelled
+  differently. The mapping is one word per column and the models are the authority.
+- **Its figures are a snapshot, not a live read.** Each of the four aggregates is
+  extracted into Data Studio's own storage, so a visitor runs no query against BigQuery
+  and nothing is billed for reading the dashboard. A rebuild in dbt therefore does not
+  reach the dashboard until the extracts are refreshed. The data stopped in 2018, so the
+  snapshot cannot go stale on its own.
 - **A dbt test failure is reported, not prevented.** The tests run after the models they
   describe are built, which is what `dbt build` improves on only in dependency order: a
   mart whose own test fails still exists in BigQuery, holding the rows that failed it.
