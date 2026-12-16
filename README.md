@@ -441,14 +441,14 @@ that does not reconcile exits 1.
 
 ## Modelling with dbt
 
-Fourteen models in two datasets, with twenty-seven tests over them. The dbt project
+Eighteen models in two datasets, with thirty-six tests over them. The dbt project
 lives in `dbt/`, is not a Python package, and nothing in `src/olist_pipeline/` imports
 or invokes it. The pipeline loads rows; dbt reads what was loaded.
 
 | Dataset | Models | Materialisation |
 | --- | --- | --- |
 | `olist_staging` | `stg_orders`, `stg_order_items`, `stg_order_payments`, `stg_order_reviews`, `stg_customers`, `stg_sellers`, `stg_products`, `stg_geolocation`, `stg_product_category_name_translation` | views |
-| `olist_marts` | `fct_orders`, `fct_order_items`, `dim_customers`, `dim_products`, `dim_sellers` | tables |
+| `olist_marts` | `fct_orders`, `fct_order_items`, `dim_customers`, `dim_products`, `dim_sellers`, `agg_orders_monthly`, `agg_orders_by_state`, `agg_category_performance`, `agg_review_by_lateness` | tables |
 
 ### The second identity
 
