@@ -11,6 +11,29 @@ score falling from 4.32 to 1.70 across six lateness buckets, one-star share risi
 6.5% to 69.7% across the same six, the late rate by month, and a table of all 27 states
 ranked by late rate.](docs/dashboard-page-2.png)
 
+## Highlights
+
+- **The data.** Nine Olist Brazilian e-commerce CSV files, 1,550,922 rows, from
+  2016-09-04 to 2018-10-17. All of it is loaded: 415,201 order rows across 774 daily
+  partitions and 1,135,721 rows in five reference tables, with 0 rows quarantined.
+- **The finding.** An order that arrives on the day it was promised draws a one-star
+  review 8.5% of the time. One day late, 25.2%. Four to seven days late, 58.5%. Olist's
+  delivery estimates are generous — nine orders in ten arrive early — and that generosity
+  is what protects its reviews.
+- **The stack.** A Python 3.12 CLI with uv, ruff and pytest; BigQuery; Terraform for the
+  datasets, the eleven tables and the IAM; dbt for 18 models and 36 tests; GitHub Actions
+  for three required checks; Data Studio for the dashboard.
+- **Reconciled, not assumed.** Every run proves itself: the rows a file held must equal
+  the rows BigQuery acknowledged, plus the rows refused, plus the rows outside the day
+  being loaded. A run that cannot balance says so.
+- **Boundaries held by IAM, not by good intentions.** Two service accounts do opposite
+  jobs. The transform account can only read the raw dataset, so dbt cannot write to it
+  even by mistake; the pipeline holds no permission to create a table, so a load into a
+  table Terraform did not declare is supposed to fail.
+- **Idempotent by the day.** Reloading a day replaces that partition rather than
+  appending to it, which is what makes a failed backfill safe to resume. The full
+  history measured 3,096 load jobs at 31.5 a minute.
+
 A Python CLI that loads the nine Olist Brazilian e-commerce CSV files into a BigQuery
 dataset, one day at a time, and a dbt project that models what was loaded into a star
 schema. Every row is validated before it is loaded, every refused row is kept with the
