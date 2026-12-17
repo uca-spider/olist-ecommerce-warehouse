@@ -165,7 +165,7 @@ out-of-sequence pairs:
   order_delivered_carrier_date < order_approved_at: 1359
   order_delivered_carrier_date < order_purchase_timestamp: 166
   order_delivered_customer_date < order_delivered_carrier_date: 23
-delivered later than estimated: 7827 of 96476 orders that have both dates
+delivered later than estimated: 6535 of 96476 orders that have both dates
 purchase dates: 634 distinct days from 2016-09-04 to 2018-10-17, 774 days in the span, 140 of them with no order
 orders per day: min 1  max 1176  mean 156.8
 busiest days: 2017-11-24 (1176), 2017-11-25 (499), 2017-11-27 (403)

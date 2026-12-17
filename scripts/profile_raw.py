@@ -54,6 +54,15 @@ SEQUENCE_PAIRS = (
 )
 ORDER_DATE_COLUMNS = (*ORDER_TIMESTAMPS, "order_estimated_delivery_date")
 
+# The temporal columns that name a day rather than an instant. This script's own column
+# report is the evidence: `with-time-of-day` is 0 of 99,441 rows for the estimated
+# delivery date, where every other temporal column carries a time of day in all but one
+# of its non-null rows. The value is still written as a midnight timestamp, so nothing
+# inside a single value says which of the two it is and the granularity has to be
+# decided per column. `validate.py` draws the same line from the declared column type,
+# which is why the loader never needed this list.
+DATE_ONLY_COLUMNS = frozenset({"order_estimated_delivery_date"})
+
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 DATE_FORMAT = "%Y-%m-%d"
 INT_RE = re.compile(r"^-?\d+$")
@@ -465,6 +474,21 @@ def check_geolocation(data_dir: Path, present: set[str]) -> None:
         )
 
 
+def precedes(moments: dict[str, datetime], column: str, other: str) -> bool:
+    """True when `column`'s value falls before `other`'s, at the coarser granularity.
+
+    Both sides arrive here as datetimes, but a value from a date-only column names a
+    whole day and was parsed to midnight. Compared at full precision it loses every tie
+    in both directions: a delivery promised for the purchase day would read as earlier
+    than the purchase, and a delivery at 13:00 on the promised day would read as later
+    than the promise. A day is kept by falling inside it, so when either side names a
+    day, both are compared as days.
+    """
+    if column in DATE_ONLY_COLUMNS or other in DATE_ONLY_COLUMNS:
+        return moments[column].date() < moments[other].date()
+    return moments[column] < moments[other]
+
+
 def check_order_timestamps(path: Path) -> None:
     print("\n### orders: timestamp sequence and completeness by status")
     violations: Counter[str] = Counter()
@@ -485,7 +509,7 @@ def check_order_timestamps(path: Path) -> None:
             else:
                 moments[name] = parsed[1]
         for earlier, later in SEQUENCE_PAIRS:
-            if earlier in moments and later in moments and moments[later] < moments[earlier]:
+            if earlier in moments and later in moments and precedes(moments, later, earlier):
                 violations[f"{later} < {earlier}"] += 1
         purchased = moments.get("order_purchase_timestamp")
         if purchased is not None:
@@ -494,12 +518,10 @@ def check_order_timestamps(path: Path) -> None:
         delivered = moments.get("order_delivered_customer_date")
         if estimated is not None and delivered is not None:
             comparable += 1
-            # Both sides as dates, deliberately. order_estimated_delivery_date carries no
-            # time of day in any row of this dataset and parses to midnight, while the
-            # delivery is a real moment, so comparing them directly makes every order
-            # that arrived during the promised day look late: 13:00 is after 00:00. The
-            # promise is a day, not an instant, and it is kept by arriving inside it.
-            if delivered.date() > estimated.date():
+            # Late means the promised day falls before the delivery day. Both of this
+            # function's comparisons go through `precedes`, so the rule about which ones
+            # are made by day is written once and cannot drift between the two.
+            if precedes(moments, "order_estimated_delivery_date", "order_delivered_customer_date"):
                 late_deliveries += 1
 
     print("out-of-sequence pairs:")

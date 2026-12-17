@@ -181,7 +181,11 @@ away good rows:
   most useful question. The profiler first reported 7,827 by comparing a delivery
   moment against an estimated date parsed to midnight, which made every order that
   arrived inside the promised day look late; the promise is a day, and arriving within
-  it keeps it.
+  it keeps it. The lifecycle sequence check above compared the same two kinds of value
+  the same way, where it could only ever have invented violations rather than hidden
+  them, and invented none because an estimated date is always weeks after the purchase.
+  Both comparisons now go through one rule that compares days whenever either side
+  names a day.
 - **Status and payment type domains.** `order_status` has 8 values (approved, canceled,
   created, delivered, invoiced, processing, shipped, unavailable) and `payment_type` has
   5 (boleto, credit_card, debit_card, not_defined, voucher). A ninth status in a future
